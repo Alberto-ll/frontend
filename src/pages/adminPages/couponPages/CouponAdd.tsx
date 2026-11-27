@@ -21,12 +21,21 @@ export default function CouponAdd() {
     discount: "",
     status: "activo",
     expiringDate: "",
+    isWelcome: false,
   });
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
+    if (name === "isWelcome" && e.target instanceof HTMLInputElement) {
+      const checked = e.target.checked;
+      setFormData((prev) => ({
+        ...prev,
+        isWelcome: checked,
+      }));
+      return;
+    }
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -59,6 +68,7 @@ export default function CouponAdd() {
         discount: parsedDiscount,
         status: formData.status.trim() || "activo",
         expiringDate: formData.expiringDate,
+        isWelcome: formData.isWelcome,
       };
 
       await couponService.add(payload);
@@ -158,6 +168,40 @@ export default function CouponAdd() {
               </span>
             </small>
           </div>
+
+          <div className="form-group">
+            <label
+              htmlFor="isWelcome"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.6rem",
+                cursor: "pointer",
+                fontWeight: 600,
+              }}
+            >
+              <input
+                type="checkbox"
+                id="isWelcome"
+                name="isWelcome"
+                checked={formData.isWelcome}
+                onChange={handleInputChange}
+                style={{
+                  width: "1.1rem",
+                  height: "1.1rem",
+                  accentColor: "var(--primary-color)",
+                  cursor: "pointer",
+                }}
+              />
+              <span>🎁 Cupón de bienvenida</span>
+            </label>
+            <small className="form-help">
+              <span className="input-help">
+                Si se marca, este cupón se asignará automáticamente a todos
+                los nuevos usuarios registrados
+              </span>
+            </small>
+          </div>
         </div>
 
         {formData.discount && formData.expiringDate && (
@@ -172,6 +216,10 @@ export default function CouponAdd() {
               </p>
               <p>
                 <strong>Vencimiento:</strong> {formData.expiringDate}
+              </p>
+              <p>
+                <strong>Tipo:</strong>{" "}
+                {formData.isWelcome ? "Cupón de bienvenida" : "Cupón normal"}
               </p>
             </div>
           </div>

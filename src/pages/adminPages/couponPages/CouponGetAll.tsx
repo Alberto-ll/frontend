@@ -90,6 +90,12 @@ export default function CouponGetAll() {
     setCouponToDelete(null);
   };
 
+  // Las plantillas de bienvenida se muestran primero en el listado
+  const sortedCoupons = [...coupons].sort((a, b) => {
+    if (a.isTemplate === b.isTemplate) return 0;
+    return a.isTemplate ? -1 : 1;
+  });
+
   if (loading) {
     return (
       <div className="users-getall-container">
@@ -142,6 +148,7 @@ export default function CouponGetAll() {
                 <thead className="table-header">
                   <tr>
                     <th>ID</th>
+                    <th>Tipo</th>
                     <th>Descuento</th>
                     <th>Estado</th>
                     <th>Fecha de Vencimiento</th>
@@ -149,9 +156,27 @@ export default function CouponGetAll() {
                   </tr>
                 </thead>
                 <tbody>
-                  {coupons.map((coupon, index) => (
+                  {sortedCoupons.map((coupon, index) => (
                     <tr key={coupon.id || index} className="table-row">
                       <td className="table-cell">#{coupon.id}</td>
+                      <td className="table-cell">
+                        {coupon.isTemplate ? (
+                          <span
+                            style={{
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              fontSize: '0.85rem',
+                              fontWeight: 600,
+                              backgroundColor: '#fff3cd',
+                              color: '#856404'
+                            }}
+                          >
+                            🎁 Bienvenida
+                          </span>
+                        ) : (
+                          <span style={{ color: '#6c757d' }}>Normal</span>
+                        )}
+                      </td>
                       <td className="table-cell">
                         <strong>{formatDiscount(coupon.discount)}</strong>
                       </td>
