@@ -9,8 +9,11 @@ export type Reservation = {
   status?: string;
   pitchRating?: number;
   paymentExpiresAt?: string;
+  originalAmount?: number;
+  discountPercent?: number;
   totalAmount?: number;
   depositAmount?: number;
+  userCouponId?: number; // solo para POST/PUT
   payments?: Payment[];
   createdAt?: string;
   pitch: Pitch; 

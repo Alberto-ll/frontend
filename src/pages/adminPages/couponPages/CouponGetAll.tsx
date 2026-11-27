@@ -23,9 +23,6 @@ export default function CouponGetAll() {
 
   const formatDiscount = (discount: number): string => {
     if (discount === undefined || discount === null) return '0%';
-    if (discount <= 1) {
-      return `${(discount * 100).toFixed(0)}%`;
-    }
     return `${discount}%`;
   };
 

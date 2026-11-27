@@ -8,6 +8,11 @@ interface Reservation {
   user?: number | { id: number; name?: string };
   pitch?: number | { id: number };
   paymentExpiresAt?: string;
+  totalAmount: number;
+  depositAmount: number | null;
+  originalAmount?: number;
+  discountPercent?: number;
+  userCouponId?: number; // solo para POST/PUT
   createdAt?: string;
 }
 

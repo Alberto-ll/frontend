@@ -20,7 +20,7 @@ export default function CouponUpdate() {
 
   const [formData, setFormData] = useState({
     discount: '',
-    status: 'active',
+    status: 'activo',
     expiringDate: ''
   });
 
@@ -43,7 +43,7 @@ export default function CouponUpdate() {
       setCoupon(data);
       setFormData({
         discount: data.discount !== undefined ? data.discount.toString() : '',
-        status: data.status || 'active',
+        status: data.status || 'activo',
         expiringDate: formatDateForInput(data.expiringDate)
       });
     } catch (err) {
@@ -78,8 +78,7 @@ export default function CouponUpdate() {
   const getCalculatedDiscountDisplay = () => {
     const val = parseFloat(formData.discount);
     if (isNaN(val)) return '0%';
-    if (val <= 1) return `${(val * 100).toFixed(0)}%`;
-    return `${val.toFixed(0)}%`;
+    return `${val}%`;
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -95,18 +94,16 @@ export default function CouponUpdate() {
       setError(null);
 
       const parsedDiscount = parseFloat(formData.discount);
-      if (isNaN(parsedDiscount) || parsedDiscount <= 0) {
-        throw new Error('El descuento debe ser un número mayor a 0');
+      if (isNaN(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > 100) {
+        throw new Error('El descuento debe ser un número entre 0 y 100');
       }
 
       if (!formData.expiringDate) {
         throw new Error('La fecha de vencimiento es obligatoria');
       }
 
-      const normalizedDiscount = parsedDiscount > 1 ? parsedDiscount / 100 : parsedDiscount;
-
       const payload: Partial<Coupon> = {
-        discount: normalizedDiscount,
+        discount: parsedDiscount,
         status: formData.status.trim(),
         expiringDate: formData.expiringDate
       };
@@ -212,9 +209,9 @@ export default function CouponUpdate() {
               value={formData.discount}
               onChange={handleInputChange}
               step="0.01"
-              min="0.01"
+              min="0"
               max="100"
-              placeholder="Ej: 0.15 o 15 para 15%"
+              placeholder="Ej: 20"
               required
               className="form-input"
             />
@@ -224,9 +221,7 @@ export default function CouponUpdate() {
                   ✓ Descuento resultante: {getCalculatedDiscountDisplay()}
                 </span>
               ) : (
-                <span className="input-help">
-                  Ingrese el valor decimal o porcentaje
-                </span>
+                <span className="input-help">Ingresa el porcentaje (ej: 20 = 20%)</span>
               )}
             </small>
           </div>
@@ -241,9 +236,9 @@ export default function CouponUpdate() {
               required
               className="form-input"
             >
-              <option value="active">Activo (active)</option>
-              <option value="inactive">Inactivo (inactive)</option>
-              <option value="expired">Expirado (expired)</option>
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
+              <option value="expirado">Expirado</option>
             </select>
           </div>
 

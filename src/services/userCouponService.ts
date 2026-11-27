@@ -1,12 +1,7 @@
 import { api } from './api';
+import type { UserCoupon } from '../types/couponType';
 
-interface UserCoupon {
-  id: number;
-  user: number | { id: number; name?: string };
-  coupon: number | { id: number; discount?: number };
-  assignedAt: string;
-  status: string;
-}
+export type { UserCoupon };
 
 export async function getAll(): Promise<UserCoupon[]> {
   return api.get<UserCoupon[]>('/api/user-coupons/getAll');
@@ -24,7 +19,7 @@ export async function assign(userId: number | string, couponId: number | string)
   return api.post<UserCoupon>('/api/user-coupons/assign', { userId, couponId });
 }
 
-export async function updateStatus(id: number | string, status: string): Promise<UserCoupon> {
+export async function updateStatus(id: number | string, status: UserCoupon['status']): Promise<UserCoupon> {
   return api.patch<UserCoupon>(`/api/user-coupons/updateStatus/${id}`, { status });
 }
 

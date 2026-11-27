@@ -4,7 +4,8 @@ import { FaExclamationTriangle } from 'react-icons/fa';
 import type { Business, ScheduleItem } from '../../types/businessType';
 import '../../static/css/reservationPage.css';
 import { useAuth } from '../../hooks/useAuth';
-import { pitchService, reservationService, paymentService } from '../../services';
+import { pitchService, reservationService, paymentService, userCouponService } from '../../services';
+import type { UserCoupon } from '../../types/couponType';
 import { errorHandler } from '../../utils/errorHandler';
 import { parseLocalDate } from '../../utils/date';
 import { resolvePaymentError } from '../../utils/paymentError';
@@ -50,6 +51,10 @@ export default function ReservePitchPageMakeReservation() {
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [dayStatus, setDayStatus] = useState<'closed' | 'unavailable' | 'ok' | null>(null);
 
+  // Cupones activos del usuario (descuento opcional en la reserva).
+  const [selectedCouponId, setSelectedCouponId] = useState<number | null>(null);
+  const [userCoupons, setUserCoupons] = useState<UserCoupon[]>([]);
+
   // Hold de pago: reserva recién creada pendiente del pago de la seña.
   // `expiresAt` proviene de `paymentExpiresAt` (el backend define el hold;
   // el frontend no inventa una duración propia).
@@ -58,6 +63,7 @@ export default function ReservePitchPageMakeReservation() {
     expiresAt: string | null;
     createdAtMs: number;
     depositAmount: number | null;
+    totalAmount: number;
   } | null>(null);
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [paying, setPaying] = useState<boolean>(false);
@@ -214,6 +220,32 @@ export default function ReservePitchPageMakeReservation() {
     fetchPitch(id);
   }, [id, fetchPitch]);
 
+  // Carga los cupones asignados al usuario y conserva solo los activos.
+  const userId = userData?.id ?? null;
+
+  useEffect(() => {
+    if (userId === null) {
+      setUserCoupons([]);
+      return;
+    }
+
+    let cancelled = false;
+    userCouponService
+      .findByUser(userId)
+      .then((coupons) => {
+        if (!cancelled) {
+          setUserCoupons(coupons.filter((uc) => uc.status === 'active'));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) console.error('Error loading coupons:', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
   useEffect(() => {
     if (date) {
       setSelectedTime('');
@@ -317,6 +349,16 @@ export default function ReservePitchPageMakeReservation() {
     }
   }, [createdReservation, remainingMs, navigate]);
 
+  // Descuento del cupón seleccionado y total a abonar. Se usa la misma
+  // fórmula que el backend: total = precio * (100 - descuento) / 100.
+  const selectedUserCoupon = selectedCouponId !== null
+    ? userCoupons.find((uc) => uc.id === selectedCouponId) ?? null
+    : null;
+  const discountPercent = selectedUserCoupon?.coupon.discount ?? 0;
+  const totalWithDiscount = pitch
+    ? Math.round(pitch.price * (100 - discountPercent)) / 100
+    : 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pitch) return;
@@ -364,13 +406,15 @@ export default function ReservePitchPageMakeReservation() {
         ReservationTime: `${selectedTime}:00`,
         pitch: pitch.id,
         user: userData.id,
-        status: 'pendiente_pago'
+        status: 'pendiente_pago',
+        ...(selectedCouponId !== null ? { userCouponId: selectedCouponId } : {}),
       };
 
       const created = await reservationService.add(body) as unknown as {
         id: number;
         paymentExpiresAt?: string;
-        depositAmount?: number;
+        depositAmount?: number | null;
+        totalAmount?: number;
       };
 
       if (id) {
@@ -382,6 +426,7 @@ export default function ReservePitchPageMakeReservation() {
         expiresAt: created.paymentExpiresAt ?? null,
         createdAtMs: Date.now(),
         depositAmount: typeof created.depositAmount === 'number' ? created.depositAmount : null,
+        totalAmount: typeof created.totalAmount === 'number' ? created.totalAmount : totalWithDiscount,
       });
     } catch (err) {
       const errObj = err as { _status?: number };
@@ -538,9 +583,15 @@ export default function ReservePitchPageMakeReservation() {
                 <strong>{timeSlots.find(slot => slot.time === selectedTime)?.label ?? selectedTime}</strong>
               </div>
             )}
+            {discountPercent > 0 && (
+              <div className="summary-item">
+                <span>Precio original:</span>
+                <strong><s>${pitch?.price}</s></strong>
+              </div>
+            )}
             <div className="summary-item">
-              <span>Total:</span>
-              <strong>${pitch?.price}</strong>
+              <span>Total{discountPercent > 0 ? ` (${discountPercent}% off)` : ''}:</span>
+              <strong>${createdReservation.totalAmount}</strong>
             </div>
             {createdReservation.depositAmount !== null && (
               <div className="summary-item">
@@ -919,6 +970,36 @@ export default function ReservePitchPageMakeReservation() {
               </div>
             )}
 
+            {userCoupons.length > 0 && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="coupon-select">
+                  <span className="label-icon">.</span>
+                  Cupón de descuento
+                </label>
+                <select
+                  id="coupon-select"
+                  value={selectedCouponId ?? ''}
+                  onChange={(e) => setSelectedCouponId(e.target.value ? Number(e.target.value) : null)}
+                  className="form-input"
+                >
+                  <option value="">Sin cupón</option>
+                  {userCoupons.map((uc) => (
+                    <option key={uc.id} value={uc.id}>
+                      Cupón - {uc.coupon.discount}% off
+                    </option>
+                  ))}
+                </select>
+                {discountPercent > 0 && (
+                  <div className="selected-time-info">
+                    <div>Precio original: <strong>${pitch.price}</strong></div>
+                    <div>
+                      Con descuento: <strong>${totalWithDiscount}</strong> ({discountPercent}% off)
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {date && busyTimes.length > 0 && (
               <div className="busy-times-warning">
                 <div className="warning-header">
@@ -1003,6 +1084,16 @@ export default function ReservePitchPageMakeReservation() {
                 <span>Precio por hora:</span>
                 <strong>${pitch.price}</strong>
               </div>
+              {discountPercent > 0 && (
+                <div className="summary-item">
+                  <span>Descuento:</span>
+                  <strong>{discountPercent}% off</strong>
+                </div>
+              )}
+              <div className="summary-item">
+                <span>Total:</span>
+                <strong>${totalWithDiscount}</strong>
+              </div>
               {pitch.business?.schedule && pitch.business.schedule.some(s => s.open !== null) && (
                 <div className="summary-item">
                   <span>Horario negocio:</span>
@@ -1072,7 +1163,7 @@ export default function ReservePitchPageMakeReservation() {
                 ) : (
                   <>
                     <span className="button-icon">.</span>
-                    Confirmar Reserva - ${pitch.price}
+                    Confirmar Reserva - ${totalWithDiscount}
                   </>
                 )}
               </button>
