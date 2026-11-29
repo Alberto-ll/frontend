@@ -1,10 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { FaEdit, FaEye, FaFutbol, FaStar, FaTrash } from 'react-icons/fa';
 import type { Pitch } from '../../../types/pitchType';
-import { Link } from 'react-router-dom';
 import DeleteConfirm from '../../../components/DeleteConfirm';
 import Toast from '../../../components/Toast';
+import AdminEmptyState from '../../../components/admin/AdminEmptyState';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import AdminTable from '../../../components/admin/AdminTable';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
+import StatCard from '../../../components/admin/StatCard';
 import { pitchService } from '../../../services';
-import '../../../static/css/users/usersGetAll.css';
+import type { AdminTableColumn } from '../../../components/admin/AdminTable';
+import '../../../static/css/adminUi.css';
+
+const PitchRating = ({ rating }: { rating?: number }) => {
+    const fullStars = Math.max(0, Math.floor(rating || 0));
+
+    return (
+        <span className="admin-rating" title={`${rating ?? 0} de 5`}>
+            {Array.from({ length: fullStars }, (_, index) => (
+                <FaStar key={index} aria-hidden="true" />
+            ))}
+            <span className="admin-rating__value">({rating ?? 0})</span>
+        </span>
+    );
+};
 
 export default function PitchGetAll() {
     const [data, setData] = useState<Pitch[]>([]);
@@ -86,40 +107,103 @@ export default function PitchGetAll() {
         }
     };
 
-    if (loading) {
-        return (
-            <div className="users-getall-container">
-                <div className="users-container">
-                    <h2 className="users-title">Lista de Canchas</h2>
-                    <div className="loading-container">
-                        <div className="loading-spinner"></div>
-                        <p className="loading-text">Cargando canchas...</p>
-                    </div>
+    const columns: AdminTableColumn<Pitch>[] = [
+        {
+            key: 'id',
+            header: 'ID',
+            width: '70px',
+            align: 'center',
+        },
+        {
+            key: 'business',
+            header: 'Negocio',
+            render: (pitch) =>
+                typeof pitch.business === 'object' ? pitch.business?.id : pitch.business ?? 'N/A',
+        },
+        {
+            key: 'rating',
+            header: 'Rating',
+            render: (pitch) => <PitchRating rating={pitch.rating} />,
+        },
+        {
+            key: 'price',
+            header: 'Precio',
+            align: 'center',
+            render: (pitch) => `$${pitch.price?.toLocaleString?.() ?? pitch.price ?? 'N/A'}`,
+        },
+        {
+            key: 'size',
+            header: 'Tamaño',
+            render: (pitch) => pitch.size,
+        },
+        {
+            key: 'groundType',
+            header: 'Suelo',
+            render: (pitch) => pitch.groundType,
+        },
+        {
+            key: 'roof',
+            header: 'Techo',
+            render: (pitch) =>
+                pitch.roof ? (
+                    <span className="admin-badge admin-badge--success">Con techo</span>
+                ) : (
+                    <span className="admin-badge admin-badge--neutral">Sin techo</span>
+                ),
+        },
+        {
+            key: 'imageUrl',
+            header: 'Imagen',
+            align: 'center',
+            render: (pitch) =>
+                pitch.imageUrl ? (
+                    <img
+                        src={pitch.imageUrl}
+                        alt={`Cancha ${pitch.id}`}
+                        className="admin-thumb"
+                    />
+                ) : (
+                    'Sin imagen'
+                ),
+        },
+        {
+            key: 'actions',
+            header: 'Acciones',
+            align: 'right',
+            render: (pitch) => (
+                <div className="admin-row-actions">
+                    <Link
+                        to={`/admin/pitches/detail/${pitch.id}`}
+                        className="admin-icon-btn admin-icon-btn--view"
+                        title="Ver detalles"
+                        aria-label={`Ver detalles de la cancha ${pitch.id}`}
+                    >
+                        <FaEye />
+                    </Link>
+                    <Link
+                        to={`/admin/pitches/update/${pitch.id}`}
+                        className="admin-icon-btn admin-icon-btn--edit"
+                        title="Editar cancha"
+                        aria-label={`Editar cancha ${pitch.id}`}
+                    >
+                        <FaEdit />
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={() => pitch.id && handleDeleteClick(pitch.id, `Cancha ${pitch.id}`)}
+                        className="admin-icon-btn admin-icon-btn--danger"
+                        title="Eliminar cancha"
+                        aria-label={`Eliminar cancha ${pitch.id}`}
+                    >
+                        <FaTrash />
+                    </button>
                 </div>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className="users-getall-container">
-                <div className="users-container">
-                    <h2 className="users-title">Lista de Canchas</h2>
-                    <div className="error-container">
-                        <div className="error-message">
-                            <p>Error: {error}</p>
-                        </div>
-                        <button onClick={handleRetry} className="retry-button">
-                            Reintentar
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
+            ),
+        },
+    ];
 
     return (
-        <div className="users-getall-container">
+        <div className="admin-page">
             <Toast
                 message={toast.message}
                 type={toast.type}
@@ -139,86 +223,47 @@ export default function PitchGetAll() {
                 isLoading={deleteModal.isLoading}
             />
 
-            <div className="users-container">
-                <h2 className="users-title">Lista de Canchas</h2>
+            <AdminPageHeader
+                title="Gestión de Canchas"
+                subtitle="Catálogo de canchas, superficies, techado y precios por hora."
+                breadcrumbs={[
+                    { label: 'Dashboard', to: '/admin' },
+                    { label: 'Canchas' },
+                ]}
+                createButton={{ label: 'Nueva Cancha', to: '/admin/pitches/add' }}
+            />
 
-                {!Array.isArray(data) || data.length === 0 ? (
-                    <p className="no-users-message">No hay canchas disponibles.</p>
-                ) : (
-                    <div>
-                        <p className="users-summary">
-                            Total de canchas: <strong>{data.length}</strong>
-                        </p>
+            {!loading && !error && data.length > 0 && (
+                <div className="admin-metrics-grid">
+                    <StatCard icon={<FaFutbol />} value={data.length} label="Canchas" tone="blue" />
+                </div>
+            )}
 
-                        <div className="table-container">
-                            <table className="users-table">
-                                <thead className="table-header">
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Business</th>
-                                        <th>Rating</th>
-                                        <th>Precio</th>
-                                        <th>Tamaño</th>
-                                        <th>Tipo de suelo</th>
-                                        <th>Techo</th>
-                                        <th>Imagen</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {data.map((pitch, index) => (
-                                        <tr key={pitch.id || index} className="table-row">
-                                            <td className="table-cell">{pitch.id || 'N/A'}</td>
-                                            <td className="table-cell">{typeof pitch.business === 'object' ? pitch.business?.id : pitch.business ?? 'N/A'}</td>
-                                            <td className="table-cell">{('⭐️').repeat(Math.floor(pitch.rating || 0))} ({pitch.rating ?? 0})</td>
-                                            <td className="table-cell">${pitch.price?.toLocaleString?.() ?? pitch.price ?? 'N/A'}</td>
-                                            <td className="table-cell">{pitch.size}</td>
-                                            <td className="table-cell">{pitch.groundType}</td>
-                                            <td className="table-cell">{pitch.roof ? 'Con techo' : 'Sin techo'}</td>
-                                            <td className="table-cell">
-                                                {pitch.imageUrl ? (
-                                                    <img
-                                                        src={pitch.imageUrl}
-                                                        alt={`Cancha ${pitch.id}`}
-                                                        style={{ width: '50px', height: '30px', objectFit: 'cover' }}
-                                                    />
-                                                ) : (
-                                                    'Sin imagen'
-                                                )}
-                                            </td>
-                                            <td className="table-cell">
-                                                <div className="action-buttons">
-                                                    <Link
-                                                        to={`/admin/pitches/detail/${pitch.id}`}
-                                                        className="action-button view-button"
-                                                        title="Ver detalles"
-                                                    >
-                                                        Ver
-                                                    </Link>
-                                                    <Link
-                                                        to={`/admin/pitches/update/${pitch.id}`}
-                                                        className="action-button edit-button"
-                                                        title="Editar cancha"
-                                                    >
-                                                        Editar
-                                                    </Link>
-                                                    <button
-                                                        onClick={() => pitch.id && handleDeleteClick(pitch.id, `Cancha ${pitch.id}`)}
-                                                        className="action-button delete-button"
-                                                        title="Eliminar cancha"
-                                                    >
-                                                        Eliminar
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                )}
-            </div>
+            {loading ? (
+                <LoadingSkeleton rows={6} label="Cargando canchas" />
+            ) : error ? (
+                <ErrorBanner message={error} onRetry={handleRetry} />
+            ) : (
+                <AdminTable<Pitch>
+                    columns={columns}
+                    data={data}
+                    stickyColumn="business"
+                    rowKey={(pitch) => pitch.id}
+                    ariaLabel="Listado de canchas"
+                    emptyState={
+                        <AdminEmptyState
+                            icon={<FaFutbol />}
+                            title="No hay canchas disponibles"
+                            message="Todavía no se cargó ninguna cancha en el sistema."
+                            action={
+                                <Link to="/admin/pitches/add" className="admin-btn admin-btn--primary">
+                                    Nueva Cancha
+                                </Link>
+                            }
+                        />
+                    }
+                />
+            )}
         </div>
     );
 }

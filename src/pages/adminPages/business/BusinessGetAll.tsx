@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import '../../../static/css/categories/categoryGetAll.css';
+import { FaEdit, FaEye, FaStore, FaTrash } from "react-icons/fa";
+import '../../../static/css/adminUi.css';
 import DeleteConfirm from '../../../components/DeleteConfirm';
+import AdminEmptyState from '../../../components/admin/AdminEmptyState';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import AdminTable from '../../../components/admin/AdminTable';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
+import StatCard from '../../../components/admin/StatCard';
 import { localityService, userService, businessService } from '../../../services';
+import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { Locality } from '../../../types/localityType';
 import type { User } from '../../../types/userType';
 import type { Business } from '../../../types/businessType';
@@ -13,7 +21,7 @@ const BusinessGetAll = () => {
   const [owners, setOwners] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Estados para el modal de confirmación
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [businessToDelete, setBusinessToDelete] = useState<Business | null>(null);
@@ -71,13 +79,13 @@ const BusinessGetAll = () => {
         fetchLocalities(),
         fetchOwners()
       ]);
-      
+
       let businessData: Business[] = [];
-      
+
       if (Array.isArray(businessesResponseData)) {
         businessData = businessesResponseData as unknown as Business[];
       }
-      
+
       setBusinesses(businessData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar negocios');
@@ -94,43 +102,38 @@ const BusinessGetAll = () => {
     getAll();
   };
 
-  // FUNCIÓN PARA MOSTRAR EL MODAL (reemplaza la confirmación antigua)
   const handleDeleteClick = (business: Business) => {
     setBusinessToDelete(business);
     setShowDeleteModal(true);
   };
 
-  // FUNCIÓN PARA CONFIRMAR LA ELIMINACIÓN - MODIFICADA
   const handleConfirmDelete = async () => {
     if (!businessToDelete || !businessToDelete.id) return;
 
     setIsDeleting(true);
-    
+
     try {
       await businessService.remove(businessToDelete.id);
 
-      // Actualizar la lista local removiendo el negocio eliminado
-      setBusinesses(prevBusinesses => 
+      setBusinesses(prevBusinesses =>
         prevBusinesses.filter(business => business.id !== businessToDelete.id)
       );
-      
-      // Cerrar modal y limpiar estado
+
       setShowDeleteModal(false);
       setBusinessToDelete(null);
-      
+
       showNotification(
-        `Negocio "${businessToDelete.businessName}" eliminado con éxito`, 
+        `Negocio "${businessToDelete.businessName}" eliminado con éxito`,
         'success'
       );
-      
+
     } catch (err) {
       console.error('Error al eliminar negocio:', err);
-      
+
       const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
-      
-      // MOSTRAR TOAST DE ERROR EN LUGAR DE ALERT
+
       showNotification(
-        `Error al eliminar negocio: ${errorMessage}`, 
+        `Error al eliminar negocio: ${errorMessage}`,
         'error'
       );
     } finally {
@@ -138,135 +141,115 @@ const BusinessGetAll = () => {
     }
   };
 
-  // FUNCIÓN PARA CANCELAR LA ELIMINACIÓN
   const handleCancelDelete = () => {
     setShowDeleteModal(false);
     setBusinessToDelete(null);
   };
 
-  // Función para formatear el estado activo/inactivo
   const formatActiveStatus = (active: boolean) => {
     return active ? (
-      <span className="status-active">Activo</span>
+      <span className="admin-badge admin-badge--success">Activo</span>
     ) : (
-      <span className="status-inactive">Inactivo</span>
+      <span className="admin-badge admin-badge--danger">Inactivo</span>
     );
   };
 
-  // Función para formatear porcentaje
   const formatPercentage = (percentage: number) => {
     return `${(percentage * 100).toFixed(2)}%`;
   };
 
-  if (loading) {
-    return (
-      <div className="categories-getall-container">
-        <div className="categories-container">
-          <h2 className="categories-title">Lista de Negocios</h2>
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Cargando negocios...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const activeCount = businesses.filter((business) => business.active).length;
 
-  if (error) {
-    return (
-      <div className="categories-getall-container">
-        <div className="categories-container">
-          <h2 className="categories-title">Lista de Negocios</h2>
-          <div className="error-container">
-            <div className="error-message">
-              <p>Error: {error}</p>
-            </div>
-            <button onClick={handleRetry} className="retry-button">
-              Reintentar
-            </button>
-          </div>
+  const columns: AdminTableColumn<Business>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      width: '70px',
+      align: 'center',
+    },
+    {
+      key: 'businessName',
+      header: 'Negocio',
+      render: (business) => <strong>{business.businessName}</strong>,
+    },
+    {
+      key: 'address',
+      header: 'Dirección',
+      render: (business) => business.address,
+    },
+    {
+      key: 'locality',
+      header: 'Localidad',
+      render: (business) => getLocalityName(business.locality),
+    },
+    {
+      key: 'owner',
+      header: 'Dueño',
+      render: (business) => getOwnerName(business.owner),
+    },
+    {
+      key: 'averageRating',
+      header: 'Rating',
+      align: 'center',
+      render: (business) => business.averageRating?.toFixed(1) || '0.0',
+    },
+    {
+      key: 'reservationDepositPercentage',
+      header: 'Depósito',
+      align: 'center',
+      render: (business) => formatPercentage(business.reservationDepositPercentage),
+    },
+    {
+      key: 'schedule',
+      header: 'Horario',
+      align: 'center',
+      render: (business) =>
+        `${business.schedule?.filter(s => s.open !== null).length || 0} días`,
+    },
+    {
+      key: 'active',
+      header: 'Estado',
+      render: (business) => formatActiveStatus(business.active),
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (business) => (
+        <div className="admin-row-actions">
+          <Link
+            to={`/admin/business/detail/${business.id}`}
+            className="admin-icon-btn admin-icon-btn--view"
+            title="Ver detalles"
+            aria-label={`Ver detalles de ${business.businessName}`}
+          >
+            <FaEye />
+          </Link>
+          <Link
+            to={`/admin/business/update/${business.id}`}
+            className="admin-icon-btn admin-icon-btn--edit"
+            title="Editar negocio"
+            aria-label={`Editar negocio ${business.businessName}`}
+          >
+            <FaEdit />
+          </Link>
+          <button
+            type="button"
+            onClick={() => handleDeleteClick(business)}
+            className="admin-icon-btn admin-icon-btn--danger"
+            title={`Eliminar negocio: ${business.businessName}`}
+            aria-label={`Eliminar negocio ${business.businessName}`}
+            disabled={!business.id}
+          >
+            <FaTrash />
+          </button>
         </div>
-      </div>
-    );
-  }
+      ),
+    },
+  ];
 
   return (
-    <div className="categories-getall-container">
-      <div className="categories-container">
-        <h2 className="categories-title">Lista de Negocios</h2>
-        
-        {!Array.isArray(businesses) || businesses.length === 0 ? (
-          <div className="no-categories-message">
-            <p>No hay negocios disponibles.</p>
-          </div>
-        ) : (
-          <>
-            <div className="categories-summary">
-              Total de negocios: <strong>{businesses.length}</strong>
-            </div>
-            
-            <div className="table-container">
-              <table className="categories-table">
-                <thead className="table-header">
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre del Negocio</th>
-                    <th>Dirección</th>
-                    <th>Localidad</th>
-                    <th>Dueño</th>
-                    <th>Rating</th>
-                    <th>Depósito</th>
-                    <th>Horario</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {businesses.map((business, index) => (
-                    <tr key={business.id || index} className="table-row">
-                      <td className="table-cell">{business.id || 'N/A'}</td>
-                      <td className="table-cell">{business.businessName}</td>
-                      <td className="table-cell">{business.address}</td>
-                      <td className="table-cell">{getLocalityName(business.locality)}</td>
-                      <td className="table-cell">{getOwnerName(business.owner)}</td>
-                      <td className="table-cell">{business.averageRating?.toFixed(1) || '0.0'}</td>
-                      <td className="table-cell">{formatPercentage(business.reservationDepositPercentage)}</td>
-                      <td className="table-cell">{business.schedule?.filter(s => s.open !== null).length || 0} días</td>
-                      <td className="table-cell">{formatActiveStatus(business.active)}</td>
-                      <td className="table-cell">
-                        <div className="action-buttons">
-                          <Link 
-                            to={`/admin/business/detail/${business.id}`} 
-                            className="action-button view-button"
-                            title="Ver detalles"
-                          >
-                            Ver
-                          </Link>
-                          <Link 
-                            to={`/admin/business/update/${business.id}`} 
-                            className="action-button edit-button"
-                            title="Editar negocio"
-                          >
-                            Editar
-                          </Link>
-                          <button 
-                            onClick={() => handleDeleteClick(business)}
-                            className="action-button delete-button"
-                            title={`Eliminar negocio: ${business.businessName}`}
-                            disabled={!business.id}
-                          >
-                            🗑️ Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={showDeleteModal}
         title="Eliminar Negocio"
@@ -278,6 +261,50 @@ const BusinessGetAll = () => {
         cancelText="Cancelar"
         isLoading={isDeleting}
       />
+
+      <AdminPageHeader
+        title="Gestión de Negocios"
+        subtitle="Predios deportivos, dueños, direcciones y estado de habilitación."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Negocios' },
+        ]}
+        createButton={{ label: 'Nuevo Negocio', to: '/admin/business/create' }}
+      />
+
+      {!loading && !error && businesses.length > 0 && (
+        <div className="admin-metrics-grid">
+          <StatCard icon={<FaStore />} value={businesses.length} label="Negocios" tone="green" />
+          <StatCard icon={<FaStore />} value={activeCount} label="Activos" tone="blue" />
+          <StatCard icon={<FaStore />} value={businesses.length - activeCount} label="Inactivos" tone="red" />
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingSkeleton rows={6} label="Cargando negocios" />
+      ) : error ? (
+        <ErrorBanner message={error} onRetry={handleRetry} />
+      ) : (
+        <AdminTable<Business>
+          columns={columns}
+          data={businesses}
+          stickyColumn="businessName"
+          rowKey={(business) => business.id}
+          ariaLabel="Listado de negocios"
+          emptyState={
+            <AdminEmptyState
+              icon={<FaStore />}
+              title="No hay negocios disponibles"
+              message="Todavía no se registró ningún negocio en la plataforma."
+              action={
+                <Link to="/admin/business/create" className="admin-btn admin-btn--primary">
+                  Nuevo Negocio
+                </Link>
+              }
+            />
+          }
+        />
+      )}
     </div>
   );
 };

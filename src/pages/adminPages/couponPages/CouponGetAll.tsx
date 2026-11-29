@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import '../../../static/css/users/usersGetAll.css';
-import '../../../static/css/coupons/couponGetAll.css';
+import { FaEdit, FaEye, FaGift, FaTicketAlt, FaTrash } from "react-icons/fa";
+import '../../../static/css/adminUi.css';
 import DeleteConfirm from '../../../components/DeleteConfirm';
+import AdminEmptyState from '../../../components/admin/AdminEmptyState';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import AdminTable from '../../../components/admin/AdminTable';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
+import StatCard from '../../../components/admin/StatCard';
 import { couponService } from '../../../services';
 import { errorHandler } from '../../../utils/errorHandler';
 import {
@@ -14,6 +20,7 @@ import {
   isWelcomeCoupon,
   parseExpiringDate,
 } from '../../../utils/couponStatus';
+import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { Coupon } from '../../../types/couponType';
 import type { WelcomeState } from '../../../utils/couponStatus';
 
@@ -56,12 +63,12 @@ function WelcomeBadge({ state }: { state: WelcomeState }) {
   const meta = WELCOME_STATE_META[state];
 
   return (
-    <span className="coupon-type-badge coupon-type-badge--welcome">
-      <span aria-hidden="true">🎁</span>
+    <span className="admin-badge admin-badge--welcome">
+      <FaGift aria-hidden="true" />
       <span>Bienvenida</span>
-      <span className="coupon-welcome-state" style={{ color: meta.color }}>
+      <span className="admin-badge__state" style={{ color: meta.color }}>
         <span
-          className="coupon-welcome-dot"
+          className="admin-badge__dot"
           style={{ backgroundColor: meta.color }}
           aria-hidden="true"
         />
@@ -81,7 +88,7 @@ function CouponTypeBadge({
   now: Date;
 }) {
   if (!isWelcomeCoupon(coupon)) {
-    return <span className="coupon-type-badge coupon-type-badge--normal">Cupón Normal</span>;
+    return <span className="admin-badge admin-badge--neutral">Cupón Normal</span>;
   }
 
   return <WelcomeBadge state={getWelcomeState(coupon, activeWelcomeId, now)} />;
@@ -91,7 +98,7 @@ function StatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
   const { label, background, color } = getStatusInfo(coupon, now);
 
   return (
-    <span className="coupon-status-badge" style={{ backgroundColor: background, color }}>
+    <span className="admin-badge" style={{ backgroundColor: background, color }}>
       {label}
     </span>
   );
@@ -102,12 +109,12 @@ function ExpiryCell({ coupon, now }: { coupon: Coupon; now: Date }) {
   const hint = getExpiryHint(expired, daysLeft, Boolean(date));
 
   return (
-    <div className="coupon-expiry">
-      <span className="coupon-expiry-date">{formatDate(coupon.expiringDate)}</span>
+    <div className="admin-expiry">
+      <span className="admin-expiry__date">{formatDate(coupon.expiringDate)}</span>
       {hint && (
         <span
-          className={`coupon-expiry-hint ${
-            hint.tone === 'expired' ? 'is-expired' : 'is-soon'
+          className={`admin-expiry__hint ${
+            hint.tone === 'expired' ? 'admin-expiry__hint--expired' : 'admin-expiry__hint--soon'
           }`}
         >
           {hint.text}
@@ -202,119 +209,77 @@ export default function CouponGetAll() {
     return a.id - b.id;
   });
 
-  if (loading) {
-    return (
-      <div className="users-getall-container">
-        <div className="users-container">
-          <h2 className="users-title">Lista de Cupones</h2>
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Cargando cupones...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const activeCount = coupons.filter((coupon) => getCouponGroup(coupon, now) < 2).length;
 
-  if (error) {
-    return (
-      <div className="users-getall-container">
-        <div className="users-container">
-          <h2 className="users-title">Lista de Cupones</h2>
-          <div className="error-container">
-            <div className="error-message">
-              <p>Error: {error}</p>
-            </div>
-            <button onClick={handleRetry} className="retry-button">
-              Reintentar
-            </button>
-          </div>
+  const columns: AdminTableColumn<Coupon>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      width: '80px',
+      align: 'center',
+      render: (coupon) => `#${coupon.id}`,
+    },
+    {
+      key: 'type',
+      header: 'Tipo',
+      render: (coupon) => (
+        <CouponTypeBadge coupon={coupon} activeWelcomeId={activeWelcomeId} now={now} />
+      ),
+    },
+    {
+      key: 'discount',
+      header: 'Descuento',
+      align: 'center',
+      render: (coupon) => <strong>{formatDiscount(coupon.discount)}</strong>,
+    },
+    {
+      key: 'status',
+      header: 'Estado',
+      render: (coupon) => <StatusBadge coupon={coupon} now={now} />,
+    },
+    {
+      key: 'expiringDate',
+      header: 'Vencimiento',
+      render: (coupon) => <ExpiryCell coupon={coupon} now={now} />,
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (coupon) => (
+        <div className="admin-row-actions">
+          <Link
+            to={`/admin/coupons/detail/${coupon.id}`}
+            className="admin-icon-btn admin-icon-btn--view"
+            title="Ver detalles"
+            aria-label={`Ver detalles del cupón #${coupon.id}`}
+          >
+            <FaEye />
+          </Link>
+          <Link
+            to={`/admin/coupons/update/${coupon.id}`}
+            className="admin-icon-btn admin-icon-btn--edit"
+            title="Editar cupón"
+            aria-label={`Editar cupón #${coupon.id}`}
+          >
+            <FaEdit />
+          </Link>
+          <button
+            type="button"
+            onClick={() => handleDeleteClick(coupon)}
+            className="admin-icon-btn admin-icon-btn--danger"
+            title={`Eliminar cupón #${coupon.id}`}
+            aria-label={`Eliminar cupón #${coupon.id}`}
+          >
+            <FaTrash />
+          </button>
         </div>
-      </div>
-    );
-  }
+      ),
+    },
+  ];
 
   return (
-    <div className="users-getall-container">
-      <div className="users-container">
-        <h2 className="users-title">Lista de Cupones</h2>
-
-        {coupons.length === 0 ? (
-          <div className="no-users-message">
-            <p>No hay cupones disponibles.</p>
-          </div>
-        ) : (
-          <>
-            <div className="users-summary">
-              Total de cupones: <strong>{coupons.length}</strong>
-            </div>
-
-            <div className="table-container">
-              <table className="users-table">
-                <thead className="table-header">
-                  <tr>
-                    <th>ID</th>
-                    <th>Tipo</th>
-                    <th>Descuento</th>
-                    <th>Estado</th>
-                    <th className="coupon-expiry-cell">Fecha de Vencimiento</th>
-                    <th className="coupon-actions-cell">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedCoupons.map((coupon, index) => (
-                    <tr key={coupon.id || index} className="table-row">
-                      <td className="table-cell">#{coupon.id}</td>
-                      <td className="table-cell">
-                        <CouponTypeBadge
-                          coupon={coupon}
-                          activeWelcomeId={activeWelcomeId}
-                          now={now}
-                        />
-                      </td>
-                      <td className="table-cell">
-                        <strong>{formatDiscount(coupon.discount)}</strong>
-                      </td>
-                      <td className="table-cell">
-                        <StatusBadge coupon={coupon} now={now} />
-                      </td>
-                      <td className="table-cell coupon-expiry-cell">
-                        <ExpiryCell coupon={coupon} now={now} />
-                      </td>
-                      <td className="table-cell coupon-actions-cell">
-                        <div className="action-buttons">
-                          <Link
-                            to={`/admin/coupons/detail/${coupon.id}`}
-                            className="action-button view-button"
-                            title="Ver detalles"
-                          >
-                            Ver
-                          </Link>
-                          <Link
-                            to={`/admin/coupons/update/${coupon.id}`}
-                            className="action-button edit-button"
-                            title="Editar cupón"
-                          >
-                            Editar
-                          </Link>
-                          <button
-                            onClick={() => handleDeleteClick(coupon)}
-                            className="action-button delete-button"
-                            title={`Eliminar cupón #${coupon.id}`}
-                          >
-                            🗑️ Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={showDeleteModal}
         title="Eliminar Cupón"
@@ -326,6 +291,49 @@ export default function CouponGetAll() {
         cancelText="Cancelar"
         isLoading={isDeleting}
       />
+
+      <AdminPageHeader
+        title="Gestión de Cupones"
+        subtitle="Promociones, descuentos y vigencia de los beneficios para reservas."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Cupones' },
+        ]}
+        createButton={{ label: 'Nuevo Cupón', to: '/admin/coupons/add' }}
+      />
+
+      {!loading && !error && coupons.length > 0 && (
+        <div className="admin-metrics-grid">
+          <StatCard icon={<FaTicketAlt />} value={coupons.length} label="Cupones" tone="red" />
+          <StatCard icon={<FaGift />} value={activeCount} label="Vigentes" tone="green" />
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingSkeleton rows={5} label="Cargando cupones" />
+      ) : error ? (
+        <ErrorBanner message={error} onRetry={handleRetry} />
+      ) : (
+        <AdminTable<Coupon>
+          columns={columns}
+          data={sortedCoupons}
+          stickyColumn="type"
+          rowKey={(coupon) => coupon.id}
+          ariaLabel="Listado de cupones"
+          emptyState={
+            <AdminEmptyState
+              icon={<FaTicketAlt />}
+              title="No hay cupones disponibles"
+              message="Creá el primer cupón de descuento para tus reservas."
+              action={
+                <Link to="/admin/coupons/add" className="admin-btn admin-btn--primary">
+                  Nuevo Cupón
+                </Link>
+              }
+            />
+          }
+        />
+      )}
     </div>
   );
 }

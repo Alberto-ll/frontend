@@ -1,15 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import '../../../static/css/categories/categoryGetAll.css';
+import { FaEdit, FaEye, FaLayerGroup, FaTrash, FaUserShield } from "react-icons/fa";
+import '../../../static/css/adminUi.css';
 import DeleteConfirm from '../../../components/DeleteConfirm';
+import AdminEmptyState from '../../../components/admin/AdminEmptyState';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import AdminTable from '../../../components/admin/AdminTable';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
+import StatCard from '../../../components/admin/StatCard';
 import { categoryService } from '../../../services';
+import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { Category } from '../../../types/categoryType';
 
 const CategoryGetAll = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Estados para el modal de confirmación
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
@@ -22,7 +30,7 @@ const CategoryGetAll = () => {
     try {
       setLoading(true);
       setError(null);
-      
+
       const categoryData = await categoryService.getAll() as Category[];
       setCategories(categoryData);
     } catch (err) {
@@ -49,29 +57,29 @@ const CategoryGetAll = () => {
     if (!categoryToDelete || !categoryToDelete.id) return;
 
     setIsDeleting(true);
-    
+
     try {
       await categoryService.remove(categoryToDelete.id);
 
-      setCategories(prevCategories => 
+      setCategories(prevCategories =>
         prevCategories.filter(category => category.id !== categoryToDelete.id)
       );
-      
+
       setShowDeleteModal(false);
       setCategoryToDelete(null);
-      
+
       showNotification(
-        `Categoría "${categoryToDelete.description}" eliminada con éxito`, 
+        `Categoría "${categoryToDelete.description}" eliminada con éxito`,
         'success'
       );
-      
+
     } catch (err) {
       console.error('Error al eliminar categoría:', err);
-      
+
       const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
-      
+
       showNotification(
-        `Error al eliminar categoría: ${errorMessage}`, 
+        `Error al eliminar categoría: ${errorMessage}`,
         'error'
       );
     } finally {
@@ -84,103 +92,69 @@ const CategoryGetAll = () => {
     setCategoryToDelete(null);
   };
 
-  if (loading) {
-    return (
-      <div className="categories-getall-container">
-        <div className="categories-container">
-          <h2 className="categories-title">Lista de Categorías</h2>
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Cargando categorías...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const usertypeCount = useMemo(
+    () => new Set(categories.map((category) => category.usertype).filter(Boolean)).size,
+    [categories]
+  );
 
-  if (error) {
-    return (
-      <div className="categories-getall-container">
-        <div className="categories-container">
-          <h2 className="categories-title">Lista de Categorías</h2>
-          <div className="error-container">
-            <div className="error-message">
-              <p>Error: {error}</p>
-            </div>
-            <button onClick={handleRetry} className="retry-button">
-              Reintentar
-            </button>
-          </div>
+  const columns: AdminTableColumn<Category>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      width: '70px',
+      align: 'center',
+    },
+    {
+      key: 'description',
+      header: 'Descripción',
+      render: (category) => category.description,
+    },
+    {
+      key: 'usertype',
+      header: 'Tipo de Usuario',
+      render: (category) => (
+        <span className="admin-badge admin-badge--info">{category.usertype}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (category) => (
+        <div className="admin-row-actions">
+          <Link
+            to={`/admin/categories/detail/${category.id}`}
+            className="admin-icon-btn admin-icon-btn--view"
+            title="Ver detalles"
+            aria-label={`Ver detalles de ${category.description}`}
+          >
+            <FaEye />
+          </Link>
+          <Link
+            to={`/admin/categories/update/${category.id}`}
+            className="admin-icon-btn admin-icon-btn--edit"
+            title="Editar categoría"
+            aria-label={`Editar categoría ${category.description}`}
+          >
+            <FaEdit />
+          </Link>
+          <button
+            type="button"
+            onClick={() => handleDeleteClick(category)}
+            className="admin-icon-btn admin-icon-btn--danger"
+            title={`Eliminar categoría: ${category.description}`}
+            aria-label={`Eliminar categoría ${category.description}`}
+            disabled={!category.id}
+          >
+            <FaTrash />
+          </button>
         </div>
-      </div>
-    );
-  }
+      ),
+    },
+  ];
 
   return (
-    <div className="categories-getall-container">
-      <div className="categories-container">
-        <h2 className="categories-title">Lista de Categorías</h2>
-        
-        {!Array.isArray(categories) || categories.length === 0 ? (
-          <div className="no-categories-message">
-            <p>No hay categorías disponibles.</p>
-          </div>
-        ) : (
-          <>
-            <div className="categories-summary">
-              Total de categorías: <strong>{categories.length}</strong>
-            </div>
-            
-            <div className="table-container">
-              <table className="categories-table">
-                <thead className="table-header">
-                  <tr>
-                    <th>ID</th>
-                    <th>Descripción</th>
-                    <th>Tipo de Usuario</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {categories.map((category, index) => (
-                    <tr key={category.id || index} className="table-row">
-                      <td className="table-cell">{category.id || 'N/A'}</td>
-                      <td className="table-cell">{category.description}</td>
-                      <td className="table-cell">{category.usertype}</td>
-                      <td className="table-cell">
-                        <div className="action-buttons">
-                          <Link 
-                            to={`/admin/categories/detail/${category.id}`} 
-                            className="action-button view-button"
-                            title="Ver detalles"
-                          >
-                            Ver
-                          </Link>
-                          <Link 
-                            to={`/admin/categories/update/${category.id}`} 
-                            className="action-button edit-button"
-                            title="Editar categoría"
-                          >
-                            Editar
-                          </Link>
-                          <button 
-                            onClick={() => handleDeleteClick(category)}
-                            className="action-button delete-button"
-                            title={`Eliminar categoría: ${category.description}`}
-                            disabled={!category.id}
-                          >
-                            🗑️ Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={showDeleteModal}
         title="Eliminar Categoría"
@@ -192,9 +166,50 @@ const CategoryGetAll = () => {
         cancelText="Cancelar"
         isLoading={isDeleting}
       />
+
+      <AdminPageHeader
+        title="Gestión de Categorías"
+        subtitle="Definición de roles y privilegios de acceso para los usuarios del sistema."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Categorías' },
+        ]}
+        createButton={{ label: 'Nueva Categoría', to: '/admin/categories/create' }}
+      />
+
+      {!loading && !error && categories.length > 0 && (
+        <div className="admin-metrics-grid">
+          <StatCard icon={<FaLayerGroup />} value={categories.length} label="Categorías" tone="teal" />
+          <StatCard icon={<FaUserShield />} value={usertypeCount} label="Tipos de usuario" tone="green" />
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingSkeleton rows={5} label="Cargando categorías" />
+      ) : error ? (
+        <ErrorBanner message={error} onRetry={handleRetry} />
+      ) : (
+        <AdminTable<Category>
+          columns={columns}
+          data={categories}
+          stickyColumn="description"
+          rowKey={(category) => category.id}
+          ariaLabel="Listado de categorías"
+          emptyState={
+            <AdminEmptyState
+              title="No hay categorías disponibles"
+              message="Todavía no se definió ninguna categoría de usuario."
+              action={
+                <Link to="/admin/categories/create" className="admin-btn admin-btn--primary">
+                  Nueva Categoría
+                </Link>
+              }
+            />
+          }
+        />
+      )}
     </div>
   );
 };
 
 export default CategoryGetAll;
-

@@ -791,6 +791,29 @@
     display: block;
 }
 
+.admin-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: #f1c40f;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.admin-rating__value {
+    margin-left: 0.25rem;
+    color: var(--admin-slate-500);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.admin-cell-sub {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--admin-slate-500);
+}
+
 .admin-detail-image {
     width: 100%;
     max-width: 420px;

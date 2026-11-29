@@ -3,6 +3,7 @@ import type { Pitch } from '../../../types/pitchType';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { errorHandler } from '../../../utils/errorHandler';
 import { pitchService } from '../../../services';
+import '../../../static/css/crudTable.css';
 
 export default function PitchUpdate(){
     const [data, setData] = useState<Pitch | null>(null);

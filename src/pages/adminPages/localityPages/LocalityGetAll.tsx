@@ -1,9 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import '../../../static/css/users/usersGetAll.css';
+import { FaEdit, FaEye, FaMapMarkerAlt, FaTrash } from "react-icons/fa";
+import '../../../static/css/adminUi.css';
 import DeleteConfirm from '../../../components/DeleteConfirm';
+import AdminEmptyState from '../../../components/admin/AdminEmptyState';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import AdminTable from '../../../components/admin/AdminTable';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
+import StatCard from '../../../components/admin/StatCard';
 import { localityService } from '../../../services';
 import { errorHandler } from '../../../utils/errorHandler';
+import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { Locality } from '../../../types/localityType';
 
 const LocalityGetAll = () => {
@@ -23,7 +31,7 @@ const LocalityGetAll = () => {
     try {
       setLoading(true);
       setError(null);
-      
+
       const localityData = await localityService.getAll();
       setLocalities(localityData as Locality[]);
     } catch (err) {
@@ -76,40 +84,76 @@ const LocalityGetAll = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="users-getall-container">
-        <div className="users-container">
-          <h2 className="users-title">Lista de Localidades</h2>
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Cargando localidades...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const provinceCount = useMemo(
+    () => new Set(localities.map((locality) => locality.province).filter(Boolean)).size,
+    [localities]
+  );
 
-  if (error) {
-    return (
-      <div className="users-getall-container">
-        <div className="users-container">
-          <h2 className="users-title">Lista de Localidades</h2>
-          <div className="error-container">
-            <div className="error-message">
-              <p>Error: {error}</p>
-            </div>
-            <button onClick={handleRetry} className="retry-button">
-              Reintentar
-            </button>
-          </div>
+  const columns: AdminTableColumn<Locality>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      width: '70px',
+      align: 'center',
+    },
+    {
+      key: 'name',
+      header: 'Nombre',
+      render: (locality) => locality.name,
+    },
+    {
+      key: 'postal_code',
+      header: 'Código Postal',
+      render: (locality) => locality.postal_code || '—',
+    },
+    {
+      key: 'province',
+      header: 'Provincia',
+      render: (locality) =>
+        locality.province ? (
+          <span className="admin-badge admin-badge--info">{locality.province}</span>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (locality) => (
+        <div className="admin-row-actions">
+          <Link
+            to={`/admin/localities/getOne/${locality.id}`}
+            className="admin-icon-btn admin-icon-btn--view"
+            title="Ver detalles"
+            aria-label={`Ver detalles de ${locality.name}`}
+          >
+            <FaEye />
+          </Link>
+          <Link
+            to={`/admin/localities/update/${locality.id}`}
+            className="admin-icon-btn admin-icon-btn--edit"
+            title="Editar localidad"
+            aria-label={`Editar localidad ${locality.name}`}
+          >
+            <FaEdit />
+          </Link>
+          <button
+            type="button"
+            onClick={() => locality.id && handleDeleteClick(locality.id, locality.name)}
+            className="admin-icon-btn admin-icon-btn--danger"
+            title="Eliminar localidad"
+            aria-label={`Eliminar localidad ${locality.name}`}
+          >
+            <FaTrash />
+          </button>
         </div>
-      </div>
-    );
-  }
+      ),
+    },
+  ];
 
   return (
-    <div className="users-getall-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Localidad"
@@ -122,68 +166,47 @@ const LocalityGetAll = () => {
         isLoading={deleteModal.isLoading}
       />
 
-      <div className="users-container">
-        <h2 className="users-title">Lista de Localidades</h2>
-        
-        {!Array.isArray(localities) || localities.length === 0 ? (
-          <p className="no-users-message">No hay localidades disponibles.</p>
-        ) : (
-          <div>
-            <p className="users-summary">
-              Total de localidades: <strong>{localities.length}</strong>
-            </p>
-            
-            <div className="table-container">
-              <table className="users-table">
-                <thead className="table-header">
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Código Postal</th>
-                    <th>Provincia</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {localities.map((locality, index) => (
-                    <tr key={locality.id || index} className="table-row">
-                      <td className="table-cell">{locality.id || 'N/A'}</td>
-                      <td className="table-cell">{locality.name}</td>
-                      <td className="table-cell">{locality.postal_code}</td>
-                      <td className="table-cell">{locality.province}</td>
-                      <td className="table-cell">
-                        <div className="action-buttons">
-                          <Link 
-                            to={`/admin/localities/getOne/${locality.id}`} 
-                            className="action-button view-button"
-                            title="Ver detalles"
-                          >
-                            Ver
-                          </Link>
-                          <Link 
-                            to={`/admin/localities/update/${locality.id}`} 
-                            className="action-button edit-button"
-                            title="Editar localidad"
-                          >
-                            Editar
-                          </Link>
-                          <button 
-                            onClick={() => locality.id && handleDeleteClick(locality.id, locality.name)} 
-                            className="action-button delete-button"
-                            title="Eliminar localidad"
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
+      <AdminPageHeader
+        title="Gestión de Localidades"
+        subtitle="Ciudades, códigos postales y provincias disponibles para los negocios."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Localidades' },
+        ]}
+        createButton={{ label: 'Nueva Localidad', to: '/admin/localities/create' }}
+      />
+
+      {!loading && !error && localities.length > 0 && (
+        <div className="admin-metrics-grid">
+          <StatCard icon={<FaMapMarkerAlt />} value={localities.length} label="Localidades" tone="purple" />
+          <StatCard icon={<FaMapMarkerAlt />} value={provinceCount} label="Provincias" tone="blue" />
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingSkeleton rows={5} label="Cargando localidades" />
+      ) : error ? (
+        <ErrorBanner message={error} onRetry={handleRetry} />
+      ) : (
+        <AdminTable<Locality>
+          columns={columns}
+          data={localities}
+          stickyColumn="name"
+          rowKey={(locality) => locality.id}
+          ariaLabel="Listado de localidades"
+          emptyState={
+            <AdminEmptyState
+              title="No hay localidades disponibles"
+              message="Todavía no se cargó ninguna localidad en el sistema."
+              action={
+                <Link to="/admin/localities/create" className="admin-btn admin-btn--primary">
+                  Nueva Localidad
+                </Link>
+              }
+            />
+          }
+        />
+      )}
     </div>
   );
 };

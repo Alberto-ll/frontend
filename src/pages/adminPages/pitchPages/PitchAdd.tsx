@@ -4,6 +4,7 @@ import { useNavigate, useOutletContext } from "react-router";
 import type { BusinessData } from "../../../types/businessType";
 import { errorHandler } from "../../../utils/errorHandler";
 import { pitchService, businessService } from "../../../services";
+import '../../../static/css/crudTable.css';
 
 export default function PitchAdd() {
   const [data, setData] = useState<Pitch | null>(null);
