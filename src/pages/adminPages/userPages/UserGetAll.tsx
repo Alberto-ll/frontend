@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import '../../../static/css/users/usersGetAll.css';
+import { FaEdit, FaEye, FaTrash, FaUserTag, FaUsers } from "react-icons/fa";
+import '../../../static/css/adminUi.css';
 import { userService } from '../../../services';
 import DeleteConfirm from '../../../components/DeleteConfirm';
+import AdminEmptyState from '../../../components/admin/AdminEmptyState';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import AdminTable from '../../../components/admin/AdminTable';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
+import StatCard from '../../../components/admin/StatCard';
 import { errorHandler } from '../../../utils/errorHandler';
+import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { User } from '../../../types/userType';
+
+const getCategoryLabel = (user: User): string =>
+  user.categoryName || user.category?.usertype || user.category?.name || 'Sin categoría';
 
 const UserGetAll = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -22,7 +33,7 @@ const UserGetAll = () => {
     try {
       setLoading(true);
       setError(null);
-      
+
       const userData = await userService.findAll() as User[];
       setUsers(userData);
     } catch (err) {
@@ -75,40 +86,89 @@ const UserGetAll = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="users-getall-container">
-        <div className="users-container">
-          <h2 className="users-title">Lista de Usuarios</h2>
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p className="loading-text">Cargando usuarios...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const categoryCount = useMemo(
+    () => new Set(users.map(getCategoryLabel)).size,
+    [users]
+  );
 
-  if (error) {
-    return (
-      <div className="users-getall-container">
-        <div className="users-container">
-          <h2 className="users-title">Lista de Usuarios</h2>
-          <div className="error-container">
-            <div className="error-message">
-              <p>Error: {error}</p>
-            </div>
-            <button onClick={handleRetry} className="retry-button">
-              Reintentar
-            </button>
-          </div>
+  const columns: AdminTableColumn<User>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      width: '70px',
+      align: 'center',
+    },
+    {
+      key: 'name',
+      header: 'Nombre',
+      render: (user) => user.name,
+    },
+    {
+      key: 'surname',
+      header: 'Apellido',
+      render: (user) => user.surname || '—',
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      render: (user) => user.email,
+    },
+    {
+      key: 'phoneNumber',
+      header: 'Teléfono',
+      render: (user) => user.phoneNumber || 'No especificado',
+    },
+    {
+      key: 'category',
+      header: 'Categoría',
+      render: (user) => (
+        <span className="admin-badge admin-badge--info">{getCategoryLabel(user)}</span>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: 'Registro',
+      render: (user) =>
+        user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-ES') : 'N/A',
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (user) => (
+        <div className="admin-row-actions">
+          <Link
+            to={`/admin/users/detail/${user.id}`}
+            className="admin-icon-btn admin-icon-btn--view"
+            title="Ver detalles"
+            aria-label={`Ver detalles de ${user.name} ${user.surname}`}
+          >
+            <FaEye />
+          </Link>
+          <Link
+            to={`/admin/users/update/${user.id}`}
+            className="admin-icon-btn admin-icon-btn--edit"
+            title="Editar usuario"
+            aria-label={`Editar usuario ${user.name} ${user.surname}`}
+          >
+            <FaEdit />
+          </Link>
+          <button
+            type="button"
+            onClick={() => user.id && handleDeleteClick(user.id, `${user.name} ${user.surname}`)}
+            className="admin-icon-btn admin-icon-btn--danger"
+            title="Eliminar usuario"
+            aria-label={`Eliminar usuario ${user.name} ${user.surname}`}
+          >
+            <FaTrash />
+          </button>
         </div>
-      </div>
-    );
-  }
+      ),
+    },
+  ];
 
   return (
-    <div className="users-getall-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Usuario"
@@ -120,78 +180,48 @@ const UserGetAll = () => {
         cancelText="Cancelar"
         isLoading={deleteModal.isLoading}
       />
-      <div className="users-container">
-        <h2 className="users-title">Lista de Usuarios</h2>
-        
-        {!Array.isArray(users) || users.length === 0 ? (
-          <p className="no-users-message">No hay usuarios disponibles.</p>
-        ) : (
-          <div>
-            <p className="users-summary">
-              Total de usuarios: <strong>{users.length}</strong>
-            </p>
-            
-            <div className="table-container">
-              <table className="users-table">
-                <thead className="table-header">
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Apellido</th>
-                    <th>Email</th>
-                    <th>Teléfono</th>
-                    <th>Categoría</th>
-                    <th>Fecha de Registro</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user, index) => (
-                    <tr key={user.id || index} className="table-row">
-                      <td className="table-cell">{user.id || 'N/A'}</td>
-                      <td className="table-cell">{user.name}</td>
-                      <td className="table-cell">{user.surname}</td>
-                      <td className="table-cell">{user.email}</td>
-                      <td className="table-cell">{user.phoneNumber || 'No especificado'}</td>
-                      <td className="table-cell">
-                        {user.categoryName || user.category?.usertype || user.category?.name || 'Sin categoría'}
-                      </td>
-                      <td className="table-cell">
-                        {user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-ES') : 'N/A'}
-                      </td>
-                      <td className="table-cell">
-                        <div className="action-buttons">
-                          <Link 
-                            to={`/admin/users/detail/${user.id}`} 
-                            className="action-button view-button"
-                            title="Ver detalles"
-                          >
-                            Ver
-                          </Link>
-                          <Link 
-                            to={`/admin/users/update/${user.id}`} 
-                            className="action-button edit-button"
-                            title="Editar usuario"
-                          >
-                            Editar
-                          </Link>
-                          <button 
-                            onClick={() => user.id && handleDeleteClick(user.id, `${user.name} ${user.surname}`)} 
-                            className="action-button delete-button"
-                            title="Eliminar usuario"
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
+
+      <AdminPageHeader
+        title="Gestión de Usuarios"
+        subtitle="Consulta, edita y administra las cuentas registradas en la plataforma."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Usuarios' },
+        ]}
+        createButton={{ label: 'Crear Usuario', to: '/admin/users/createUser' }}
+      />
+
+      {!loading && !error && users.length > 0 && (
+        <div className="admin-metrics-grid">
+          <StatCard icon={<FaUsers />} value={users.length} label="Usuarios registrados" tone="orange" />
+          <StatCard icon={<FaUserTag />} value={categoryCount} label="Categorías asignadas" tone="teal" />
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingSkeleton rows={6} label="Cargando usuarios" />
+      ) : error ? (
+        <ErrorBanner message={error} onRetry={handleRetry} />
+      ) : (
+        <AdminTable<User>
+          columns={columns}
+          data={users}
+          stickyColumn="name"
+          rowKey={(user) => user.id}
+          ariaLabel="Listado de usuarios"
+          emptyState={
+            <AdminEmptyState
+              title="No hay usuarios disponibles"
+              message="Todavía no se registró ningún usuario. Podés crear el primero desde el botón superior."
+              action={
+                <Link to="/admin/users/createUser" className="admin-btn admin-btn--primary">
+                  Crear Usuario
+                </Link>
+              }
+            />
+          }
+        />
+      )}
     </div>
   );
 };
