@@ -1,9 +1,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { Coupon } from '../../../types/couponType';
 import { useParams, useNavigate, useOutletContext } from 'react-router';
-import '../../../static/css/users/userUpdate.css';
+import { FaGift } from 'react-icons/fa';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { errorHandler } from '../../../utils/errorHandler';
 import { couponService } from '../../../services';
+import '../../../static/css/adminUi.css';
 
 export default function CouponUpdate() {
   const { id } = useParams<{ id: string }>();
@@ -72,13 +76,13 @@ export default function CouponUpdate() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     const newValue = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
-    
+
     // Si se marca como bienvenida, validar unicidad
     if (name === 'isWelcome' && newValue === true && coupon && !coupon.isWelcome) {
       handleWelcomeValidation();
       return;
     }
-    
+
     setFormData(prev => ({
       ...prev,
       [name]: newValue
@@ -88,7 +92,7 @@ export default function CouponUpdate() {
   const handleWelcomeValidation = async () => {
     try {
       const activeWelcome = await couponService.getActiveWelcomeCoupon();
-      
+
       // Si ya existe un cupón de bienvenida activo y no es el cupón actual
       if (activeWelcome && activeWelcome.id !== coupon?.id) {
         const errorMsg = `Ya existe un cupón de bienvenida activo (ID: ${activeWelcome.id}). Solo puede haber un cupón de bienvenida activo a la vez.`;
@@ -96,7 +100,7 @@ export default function CouponUpdate() {
         showNotification(errorMsg, 'error');
         return;
       }
-      
+
       // Si no existe o es el mismo cupón, permitir el cambio
       setFormData(prev => ({
         ...prev,
@@ -124,94 +128,28 @@ export default function CouponUpdate() {
     expiringDate.setHours(0, 0, 0, 0);
 
     if (formData.status === 'expirado') {
-      return (
-        <span style={{
-          padding: '4px 12px',
-          borderRadius: '12px',
-          backgroundColor: '#dc2626',
-          color: 'white',
-          fontSize: '0.85rem',
-          fontWeight: '600'
-        }}>
-          Expirado
-        </span>
-      );
+      return <span className="admin-badge admin-badge--danger">Expirado</span>;
     }
 
     if (formData.status === 'activo') {
       if (expiringDate < now) {
-        return (
-          <span style={{
-            padding: '4px 12px',
-            borderRadius: '12px',
-            backgroundColor: '#f59e0b',
-            color: 'white',
-            fontSize: '0.85rem',
-            fontWeight: '600'
-          }}>
-            Por expirar
-          </span>
-        );
+        return <span className="admin-badge admin-badge--warning">Por expirar</span>;
       }
-      return (
-        <span style={{
-          padding: '4px 12px',
-          borderRadius: '12px',
-          backgroundColor: '#10b981',
-          color: 'white',
-          fontSize: '0.85rem',
-          fontWeight: '600'
-        }}>
-          Activo
-        </span>
-      );
+      return <span className="admin-badge admin-badge--success">Activo</span>;
     }
 
-    return (
-      <span style={{
-        padding: '4px 12px',
-        borderRadius: '12px',
-        backgroundColor: '#6b7280',
-        color: 'white',
-        fontSize: '0.85rem',
-        fontWeight: '600'
-      }}>
-        {formData.status}
-      </span>
-    );
+    return <span className="admin-badge admin-badge--neutral">{formData.status}</span>;
   };
 
   const getWelcomeBadge = () => {
     if (formData.isWelcome) {
       return (
-        <span style={{
-          padding: '6px 14px',
-          borderRadius: '16px',
-          backgroundColor: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          backgroundImage: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          color: 'white',
-          fontSize: '0.9rem',
-          fontWeight: '600',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px'
-        }}>
-          🎁 Cupón de Bienvenida
+        <span className="admin-badge admin-badge--welcome">
+          <FaGift aria-hidden="true" /> Cupón de Bienvenida
         </span>
       );
     }
-    return (
-      <span style={{
-        padding: '6px 14px',
-        borderRadius: '16px',
-        backgroundColor: '#e5e7eb',
-        color: '#6b7280',
-        fontSize: '0.9rem',
-        fontWeight: '500'
-      }}>
-        Cupón Normal
-      </span>
-    );
+    return <span className="admin-badge admin-badge--neutral">Cupón Normal</span>;
   };
 
   const validateExpiringDate = (): string | null => {
@@ -221,7 +159,7 @@ export default function CouponUpdate() {
 
     const selectedDate = new Date(formData.expiringDate);
     selectedDate.setHours(0, 0, 0, 0);
-    
+
     const now = new Date();
     now.setHours(0, 0, 0, 0);
 
@@ -290,197 +228,180 @@ export default function CouponUpdate() {
     return `${year}-${month}-${day}`;
   };
 
-  if (loading) {
-    return (
-      <div className="update-container">
-        <h2>Actualizar Cupón</h2>
-        <p className="loading-text">Cargando datos del cupón...</p>
-      </div>
-    );
-  }
-
+  // Vista de búsqueda manual cuando no hay ID en la URL ni cupón cargado.
   if (!id && !coupon) {
     return (
-      <div className="update-container">
-        <div className="update-header">
-          <h2>Actualizar Cupón</h2>
-          <p className="update-subtitle">Ingrese el ID del cupón que desea modificar</p>
-        </div>
+      <div className="admin-page">
+        <AdminPageHeader
+          title="Actualizar Cupón"
+          subtitle="Ingresá el ID del cupón que deseás modificar."
+          breadcrumbs={[
+            { label: 'Dashboard', to: '/admin' },
+            { label: 'Cupones', to: '/admin/coupons/getAll' },
+            { label: 'Editar' },
+          ]}
+        />
 
-        <form onSubmit={handleManualSearch} style={{ maxWidth: '400px', marginTop: '1.5rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <label htmlFor="searchId" style={{ fontWeight: 600 }}>ID del Cupón:</label>
-            <div style={{ display: 'flex', gap: '8px' }}>
+        {error && <ErrorBanner message={error} />}
+
+        <form onSubmit={handleManualSearch} className="admin-form">
+          <div className="admin-form-grid">
+            <div className="admin-form-group">
+              <label htmlFor="searchId" className="admin-form-label">ID del Cupón</label>
               <input
                 id="searchId"
                 type="number"
+                className="admin-input"
                 value={searchId}
                 onChange={(e) => setSearchId(e.target.value)}
                 placeholder="Ej: 1, 2, 3..."
                 required
-                style={{
-                  flex: 1,
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #bdc3c7'
-                }}
               />
-              <button
-                type="submit"
-                style={{
-                  padding: '8px 16px',
-                  backgroundColor: '#2ecc71',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 600
-                }}
-              >
-                Cargar
-              </button>
             </div>
           </div>
-        </form>
-        {error && (
-          <div className="error-message" style={{ marginTop: '1rem' }}>
-            <p>❌ {error}</p>
+          <div className="admin-form-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Cargar
+            </button>
           </div>
-        )}
+        </form>
+
+        {loading && <LoadingSkeleton rows={4} label="Cargando cupón" />}
       </div>
     );
   }
 
   return (
-    <div className="update-container">
-      <div className="update-header">
-        <h2>Actualizar Cupón #{coupon?.id}</h2>
-        <p className="update-subtitle">Modifique los datos del cupón y guarde los cambios</p>
-        
-        {/* Badges de estado */}
-        <div style={{ display: 'flex', gap: '12px', marginTop: '1rem', flexWrap: 'wrap' }}>
-          {getWelcomeBadge()}
-          {getStatusBadge()}
-        </div>
-      </div>
+    <div className="admin-page">
+      <AdminPageHeader
+        title={coupon ? `Actualizar Cupón #${coupon.id}` : 'Actualizar Cupón'}
+        subtitle="Modificá los datos del cupón y guardá los cambios."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Cupones', to: '/admin/coupons/getAll' },
+          { label: 'Editar' },
+        ]}
+        actions={
+          coupon ? (
+            <div className="admin-row-actions">
+              {getWelcomeBadge()}
+              {getStatusBadge()}
+            </div>
+          ) : undefined
+        }
+      />
 
-      {/* Advertencia si es cupón de bienvenida */}
       {formData.isWelcome && (
-        <div style={{
-          padding: '1rem',
-          borderRadius: '8px',
-          backgroundColor: '#fef3c7',
-          border: '2px solid #f59e0b',
-          marginBottom: '1.5rem',
-          color: '#92400e'
-        }}>
-          <strong>⚠️ Atención:</strong> Este es un cupón de bienvenida. Los cambios afectarán a todos los nuevos registros.
+        <div className="admin-alert admin-alert--warning">
+          <div>
+            <strong>Atención:</strong> Este es un cupón de bienvenida. Los cambios
+            afectarán a todos los nuevos registros.
+          </div>
         </div>
       )}
 
-      {error && (
-        <div className="error-message">
-          <p>❌ {error}</p>
-        </div>
-      )}
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
 
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-section">
-          <div className="form-group">
-            <label htmlFor="discount">Descuento *</label>
-            <input
-              type="number"
-              id="discount"
-              name="discount"
-              value={formData.discount}
-              onChange={handleInputChange}
-              step="0.01"
-              min="0"
-              max="100"
-              placeholder="Ej: 20"
-              required
-              className="form-input"
-            />
-            <small className="form-help">
-              {formData.discount ? (
-                <span className="input-valid">
-                  ✓ Descuento resultante: {getCalculatedDiscountDisplay()}
-                </span>
-              ) : (
-                <span className="input-help">Ingresa el porcentaje (ej: 20 = 20%)</span>
-              )}
-            </small>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="status">Estado *</label>
-            <select
-              id="status"
-              name="status"
-              value={formData.status}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-            >
-              <option value="activo">Activo</option>
-              <option value="inactivo">Inactivo</option>
-              <option value="expirado">Expirado</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="expiringDate">Fecha de Vencimiento *</label>
-            <input
-              type="date"
-              id="expiringDate"
-              name="expiringDate"
-              value={formData.expiringDate}
-              onChange={handleInputChange}
-              min={formData.status === 'expirado' ? undefined : getTodayString()}
-              required
-              className="form-input"
-            />
-            <small className="form-help">
-              ⚠️ Cambiar la fecha afecta a todos los usuarios que tienen este cupón
-            </small>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="isWelcome" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      {loading ? (
+        <LoadingSkeleton rows={4} label="Cargando cupón" />
+      ) : (
+        <form onSubmit={handleSubmit} className="admin-form">
+          <div className="admin-form-grid">
+            <div className="admin-form-group">
+              <label htmlFor="discount" className="admin-form-label">Descuento *</label>
               <input
-                type="checkbox"
-                id="isWelcome"
-                name="isWelcome"
-                checked={formData.isWelcome}
+                type="number"
+                id="discount"
+                name="discount"
+                value={formData.discount}
                 onChange={handleInputChange}
-                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="Ej: 20"
+                required
+                className="admin-input"
               />
-              <span>Marcar como cupón de bienvenida</span>
-            </label>
-            <small className="form-help">
-              Solo puede existir un cupón de bienvenida activo a la vez
-            </small>
-          </div>
-        </div>
+              <small className="admin-form-help">
+                {formData.discount ? (
+                  <span className="admin-form-hint--valid">
+                    Descuento resultante: {getCalculatedDiscountDisplay()}
+                  </span>
+                ) : (
+                  <span>Ingresa el porcentaje (ej: 20 = 20%)</span>
+                )}
+              </small>
+            </div>
 
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving || !formData.discount || !formData.expiringDate}
-          >
-            {saving ? 'Guardando...' : 'Actualizar Cupón'}
-          </button>
-        </div>
-      </form>
+            <div className="admin-form-group">
+              <label htmlFor="status" className="admin-form-label">Estado *</label>
+              <select
+                id="status"
+                name="status"
+                value={formData.status}
+                onChange={handleInputChange}
+                required
+                className="admin-select"
+              >
+                <option value="activo">Activo</option>
+                <option value="inactivo">Inactivo</option>
+                <option value="expirado">Expirado</option>
+              </select>
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="expiringDate" className="admin-form-label">Fecha de Vencimiento *</label>
+              <input
+                type="date"
+                id="expiringDate"
+                name="expiringDate"
+                value={formData.expiringDate}
+                onChange={handleInputChange}
+                min={formData.status === 'expirado' ? undefined : getTodayString()}
+                required
+                className="admin-input"
+              />
+              <small className="admin-form-help">
+                Cambiar la fecha afecta a todos los usuarios que tienen este cupón
+              </small>
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="isWelcome" className="admin-checkbox">
+                <input
+                  type="checkbox"
+                  id="isWelcome"
+                  name="isWelcome"
+                  checked={formData.isWelcome}
+                  onChange={handleInputChange}
+                />
+                <span>Marcar como cupón de bienvenida</span>
+              </label>
+              <small className="admin-form-help">
+                Solo puede existir un cupón de bienvenida activo a la vez
+              </small>
+            </div>
+          </div>
+
+          <div className="admin-form-actions">
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="admin-btn admin-btn--soft"
+              disabled={saving}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={saving || !formData.discount || !formData.expiringDate}
+            >
+              {saving ? 'Guardando...' : 'Actualizar Cupón'}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

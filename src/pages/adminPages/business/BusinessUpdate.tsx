@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router";
-import '../../../static/css/categories/categoryUpdate.css';
+import { FaCheck, FaExclamationTriangle } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import { businessService, localityService, userService } from '../../../services';
 import { ScheduleEditor } from '../../../components/ScheduleEditor';
 import type { ScheduleItem, Business } from '../../../types/businessType';
 import type { Locality } from '../../../types/localityType';
 import type { User } from '../../../types/userType';
+import '../../../static/css/adminUi.css';
 
 const BusinessUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [business, setBusiness] = useState<Business | null>(null);
   const [localities, setLocalities] = useState<Locality[]>([]);
   const [owners, setOwners] = useState<User[]>([]);
@@ -60,7 +64,7 @@ const BusinessUpdate = () => {
         ]);
 
         const business = businessResponseData as unknown as Business;
-        
+
         setBusiness(business);
 
         const localitiesArray = Array.isArray(localitiesResponseData) ? localitiesResponseData as unknown as Locality[] : [];
@@ -99,7 +103,7 @@ const BusinessUpdate = () => {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    
+
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
@@ -108,7 +112,7 @@ const BusinessUpdate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     if (!id) {
       setError('ID del negocio no disponible');
       return;
@@ -122,7 +126,7 @@ const BusinessUpdate = () => {
       if (!formData.businessName.trim()) {
         throw new Error('El nombre del negocio es obligatorio');
       }
-      
+
       if (!formData.address.trim()) {
         throw new Error('La dirección es obligatoria');
       }
@@ -158,7 +162,7 @@ const BusinessUpdate = () => {
 
       showNotification('Negocio actualizado con éxito', 'success');
       navigate(`/admin/business/detail/${id}`);
-      
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al actualizar negocio');
     } finally {
@@ -201,235 +205,215 @@ const BusinessUpdate = () => {
 
   if (!id) {
     return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Negocio</h2>
-        <div className="error-message">
-          <p>❌ Error: No se proporcionó un ID válido para el negocio</p>
-        </div>
-        <button onClick={() => navigate('/admin/business/getAll')} className="cancel-button">
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Negocio</h2>
-        <div className="loading-message">
-          <p>Cargando datos del negocio...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error && !business) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Negocio</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button onClick={() => navigate('/admin/business/getAll')} className="cancel-button">
-          Volver a la lista
-        </button>
+      <div className="admin-page">
+        <AdminPageHeader
+          title="Actualizar Negocio"
+          breadcrumbs={[
+            { label: 'Dashboard', to: '/admin' },
+            { label: 'Negocios', to: '/admin/business/getAll' },
+            { label: 'Editar' },
+          ]}
+        />
+        <ErrorBanner message="No se proporcionó un ID válido para el negocio" />
       </div>
     );
   }
 
   return (
-    <div className="update-container">
-      <h2 className="update-title">
-        ✏️ Actualizar Negocio: {business?.businessName}
-      </h2>
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
+    <div className="admin-page">
+      <AdminPageHeader
+        title={business ? `Actualizar Negocio: ${business.businessName}` : 'Actualizar Negocio'}
+        subtitle="Modificá los datos, el depósito y los horarios del negocio."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Negocios', to: '/admin/business/getAll' },
+          { label: 'Editar' },
+        ]}
+      />
+
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      {loading ? (
+        <LoadingSkeleton rows={6} label="Cargando negocio" />
+      ) : (
+        <>
+          {business && (
+            <div className="admin-form-preview">
+              <h3>Información actual</h3>
+              <dl className="admin-info-list">
+                <div className="admin-info-row">
+                  <dt>ID:</dt>
+                  <dd>#{business.id}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Nombre:</dt>
+                  <dd>{business.businessName}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Dirección:</dt>
+                  <dd>{business.address}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Localidad:</dt>
+                  <dd>{getLocalityName(business.locality)}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Dueño:</dt>
+                  <dd>{getOwnerName(business.owner)}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Estado:</dt>
+                  <dd>
+                    <span
+                      className={`admin-badge ${
+                        business.active ? 'admin-badge--success' : 'admin-badge--danger'
+                      }`}
+                    >
+                      {business.active ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="admin-form">
+            <div className="admin-form-grid">
+              <div className="admin-form-group">
+                <label htmlFor="businessName" className="admin-form-label">Nombre del Negocio</label>
+                <input
+                  type="text"
+                  id="businessName"
+                  name="businessName"
+                  value={formData.businessName}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ej: Canchas Deportivas XYZ"
+                  maxLength={100}
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="address" className="admin-form-label">Dirección</label>
+                <input
+                  type="text"
+                  id="address"
+                  name="address"
+                  value={formData.address}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ej: Calle Principal 123"
+                  maxLength={200}
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="localityId" className="admin-form-label">Localidad</label>
+                <select
+                  id="localityId"
+                  name="localityId"
+                  value={formData.localityId}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-select"
+                >
+                  <option value="">Seleccione una localidad</option>
+                  {localities.map(locality => (
+                    <option key={locality.id} value={locality.id}>
+                      {locality.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Campo de dueño deshabilitado - solo lectura */}
+              <div className="admin-form-group">
+                <label htmlFor="ownerId" className="admin-form-label">Dueño del Negocio</label>
+                <input
+                  type="text"
+                  id="ownerId"
+                  value={business ? getOwnerName(business.owner) : ''}
+                  className="admin-input"
+                  disabled
+                  readOnly
+                />
+                <small className="admin-form-help">
+                  <FaExclamationTriangle aria-hidden="true" /> El dueño del negocio no se puede modificar
+                </small>
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="reservationDepositPercentage" className="admin-form-label">
+                  Porcentaje de Depósito de Reserva ({depositPercentageDisplay}%)
+                </label>
+                <input
+                  type="range"
+                  id="reservationDepositPercentage"
+                  name="reservationDepositPercentage"
+                  value={formData.reservationDepositPercentage}
+                  onChange={handleInputChange}
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  className="admin-input"
+                />
+                <small className="admin-form-help">
+                  Porcentaje del total que se cobra como depósito al hacer una reserva (0% a 100%)
+                </small>
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="active" className="admin-form-label">Estado del Negocio</label>
+                <div className="admin-checkbox">
+                  <input
+                    type="checkbox"
+                    id="active"
+                    name="active"
+                    checked={formData.active}
+                    onChange={handleInputChange}
+                  />
+                  <label htmlFor="active">Negocio activo</label>
+                </div>
+                <small className="admin-form-help">
+                  {formData.active ? (
+                    <span className="admin-form-hint--valid">
+                      <FaCheck aria-hidden="true" /> El negocio estará activo
+                    </span>
+                  ) : (
+                    <span className="admin-form-hint--warning">
+                      <FaExclamationTriangle aria-hidden="true" /> El negocio estará inactivo
+                    </span>
+                  )}
+                </small>
+              </div>
+
+              <div className="admin-form-group admin-form-group--full">
+                <ScheduleEditor value={schedule} onChange={setSchedule} />
+              </div>
+            </div>
+
+            <div className="admin-form-actions">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="admin-btn admin-btn--soft"
+                disabled={saving}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="admin-btn admin-btn--primary"
+                disabled={saving || !formData.businessName.trim() || !formData.address.trim() || !formData.localityId}
+              >
+                {saving ? 'Actualizando...' : 'Actualizar Negocio'}
+              </button>
+            </div>
+          </form>
+        </>
       )}
-
-      {/* Información actual del negocio */}
-      {business && (
-        <div className="current-category-info">
-          <h3>📊 Información Actual del Negocio</h3>
-          <div className="info-card">
-            <div className="info-item">
-              <span className="info-label">ID:</span>
-              <span className="info-value">#{business.id}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Nombre:</span>
-              <span className="info-value">{business.businessName}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Dirección:</span>
-              <span className="info-value">{business.address}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Localidad:</span>
-              <span className="info-value category-highlight">
-                {getLocalityName(business.locality)}
-              </span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Dueño:</span>
-              <span className="info-value category-highlight">
-                {getOwnerName(business.owner)}
-              </span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Estado:</span>
-              <span className={`info-value ${business.active ? 'status-active' : 'status-inactive'}`}>
-                {business.active ? 'Activo' : 'Inactivo'}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="businessName">Nombre del Negocio</label>
-            <input
-              type="text"
-              id="businessName"
-              name="businessName"
-              value={formData.businessName}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ej: Canchas Deportivas XYZ"
-              maxLength={100}
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="address">Dirección</label>
-            <input
-              type="text"
-              id="address"
-              name="address"
-              value={formData.address}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ej: Calle Principal 123"
-              maxLength={200}
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="localityId">Localidad</label>
-            <select
-              id="localityId"
-              name="localityId"
-              value={formData.localityId}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-            >
-              <option value="">Seleccione una localidad</option>
-              {localities.map(locality => (
-                <option key={locality.id} value={locality.id}>
-                  {locality.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Campo de dueño deshabilitado - solo lectura */}
-          <div className="form-group">
-            <label htmlFor="ownerId">Dueño del Negocio</label>
-            <input
-              type="text"
-              id="ownerId"
-              value={business ? getOwnerName(business.owner) : ''}
-              className="form-input"
-              disabled
-              readOnly
-              style={{backgroundColor: '#f5f5f5', cursor: 'not-allowed'}}
-            />
-            <small className="form-help">
-              ⚠ El dueño del negocio no se puede modificar
-            </small>
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="reservationDepositPercentage">
-              Porcentaje de Depósito de Reserva ({depositPercentageDisplay}%)
-            </label>
-            <input
-              type="range"
-              id="reservationDepositPercentage"
-              name="reservationDepositPercentage"
-              value={formData.reservationDepositPercentage}
-              onChange={handleInputChange}
-              min="0"
-              max="1"
-              step="0.05"
-              className="form-input"
-            />
-            <small className="form-help">
-              Porcentaje del total que se cobra como depósito al hacer una reserva (0% a 100%)
-            </small>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="active">Estado del Negocio</label>
-            <div className="checkbox-group">
-              <input
-                type="checkbox"
-                id="active"
-                name="active"
-                checked={formData.active}
-                onChange={handleInputChange}
-                className="form-checkbox"
-              />
-              <label htmlFor="active" className="checkbox-label">
-                Negocio activo
-              </label>
-            </div>
-            <small className="form-help">
-              {formData.active ? (
-                <span className="input-valid">✓ El negocio estará activo</span>
-              ) : (
-                <span className="input-warning">⚠ El negocio estará inactivo</span>
-              )}
-            </small>
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group" style={{ flex: 1 }}>
-            <ScheduleEditor value={schedule} onChange={setSchedule} />
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving || !formData.businessName.trim() || !formData.address.trim() || !formData.localityId}
-          >
-            {saving ? 'Actualizando...' : 'Actualizar Negocio'}
-          </button>
-        </div>
-      </form>
     </div>
   );
 };

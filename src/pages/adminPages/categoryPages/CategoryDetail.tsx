@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link, useOutletContext } from "react-router";
-import "../../../static/css/categories/categoryDetail.css";
-import { categoryService } from "../../../services";
+import { FaEdit, FaTrash } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
+import { categoryService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
 import type { Category } from "../../../types/categoryType";
+import "../../../static/css/adminUi.css";
 
 const CategoryDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -86,39 +90,13 @@ const CategoryDetail = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle de la Categoría</h2>
-        <p className="loading-text">Cargando información de la categoría...</p>
-      </div>
-    );
-  }
-
-  if (error || !category) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle de la Categoría</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button
-          onClick={() => navigate("/admin/categories/getAll")}
-          className="back-button"
-        >
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="detail-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Categoría"
         message="¿Estás seguro de que quieres eliminar esta categoría? Los usuarios asignados a esta categoría deben ser reasignados primero."
-        itemName={category.description}
+        itemName={category?.description}
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Categoría"
@@ -126,47 +104,55 @@ const CategoryDetail = () => {
         isLoading={deleteModal.isLoading}
       />
 
-      <div className="detail-top-bar">
-        <button
-          onClick={() => navigate("/admin/categories/getAll")}
-          className="back-nav-button"
-        >
-          ← Volver a la lista
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Detalle de la Categoría"
+        subtitle={category?.description}
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Categorías', to: '/admin/categories/getAll' },
+          { label: 'Detalle' },
+        ]}
+        actions={
+          category ? (
+            <>
+              <Link to={`/admin/categories/update/${category.id}`} className="admin-btn admin-btn--primary">
+                <FaEdit /> Editar
+              </Link>
+              <button type="button" onClick={handleDeleteClick} className="admin-btn admin-btn--danger">
+                <FaTrash /> Eliminar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-      <h2 className="detail-title">📋 Detalle de la Categoría</h2>
+      {loading ? (
+        <LoadingSkeleton rows={3} label="Cargando categoría" />
+      ) : error || !category ? (
+        <ErrorBanner
+          title="No se pudo cargar la categoría"
+          message={error || "Categoría no encontrada"}
+        />
+      ) : (
+        <div className="admin-detail-card">
+          <div className="admin-detail-grid">
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">ID</span>
+              <span className="admin-detail-value">#{category.id}</span>
+            </div>
 
-      <div className="detail-card">
-        <div className="detail-grid">
-          <div className="detail-item">
-            <label>ID:</label>
-            <span>#{category.id}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Tipo de Usuario</span>
+              <span className="admin-badge admin-badge--info">{category.usertype}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Descripción:</label>
-            <span className="description-text">{category.description}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Tipo de Usuario:</label>
-            <span className="usertype-badge">{category.usertype}</span>
+            <div className="admin-detail-row admin-detail-row--full">
+              <span className="admin-detail-label">Descripción</span>
+              <span className="admin-detail-value">{category.description}</span>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="detail-actions">
-        <Link
-          to={`/admin/categories/update/${category.id}`}
-          className="edit-button"
-        >
-          ✏️ Editar Categoría
-        </Link>
-        <button onClick={handleDeleteClick} className="delete-button">
-          🗑️ Eliminar Categoría
-        </button>
-      </div>
+      )}
     </div>
   );
 };

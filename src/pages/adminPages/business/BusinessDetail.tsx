@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link, useOutletContext } from "react-router";
-import "../../../static/css/categories/categoryDetail.css";
+import { FaEdit, FaStar, FaTrash } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
+import DeleteConfirm from "../../../components/DeleteConfirm";
 import {
   businessService,
   localityService,
   userService,
 } from "../../../services";
-import DeleteConfirm from "../../../components/DeleteConfirm";
 import { errorHandler } from "../../../utils/errorHandler";
 import StarRating from "../../../components/StarRating";
 import type { Locality } from "../../../types/localityType";
 import type { User } from "../../../types/userType";
 import type { Business } from "../../../types/businessType";
+import "../../../static/css/adminUi.css";
 
 const BusinessDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -167,39 +171,13 @@ const BusinessDetail = () => {
     });
   };
 
-  if (loading) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle del Negocio</h2>
-        <p className="loading-text">Cargando información del negocio...</p>
-      </div>
-    );
-  }
-
-  if (error || !business) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle del Negocio</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button
-          onClick={() => navigate("/admin/business/getAll")}
-          className="back-button"
-        >
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="detail-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Negocio"
         message="¿Estás seguro de que quieres eliminar este negocio? Esta acción no se puede deshacer. Las canchas asociadas deben eliminarse primero."
-        itemName={business.businessName}
+        itemName={business?.businessName}
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Negocio"
@@ -207,167 +185,171 @@ const BusinessDetail = () => {
         isLoading={deleteModal.isLoading}
       />
 
-      <div className="detail-top-bar">
-        <button
-          onClick={() => navigate("/admin/business/getAll")}
-          className="back-nav-button"
-        >
-          ← Volver a la lista
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Detalle del Negocio"
+        subtitle={business?.businessName}
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Negocios', to: '/admin/business/getAll' },
+          { label: 'Detalle' },
+        ]}
+        actions={
+          business ? (
+            <>
+              <Link to={`/admin/business/update/${business.id}`} className="admin-btn admin-btn--primary">
+                <FaEdit /> Editar
+              </Link>
+              <button type="button" onClick={handleDeleteClick} className="admin-btn admin-btn--danger">
+                <FaTrash /> Eliminar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-      <h2 className="detail-title">🏢 Detalle del Negocio</h2>
-
-      <div className="detail-card">
-        <div className="business-header">
-          <h3 className="business-name">{business.businessName}</h3>
-          <span
-            className={`status-badge ${business.active ? "status-active" : "status-inactive"}`}
-          >
-            {business.active ? "🟢 Activo" : "🔴 Inactivo"}
-          </span>
-        </div>
-
-        <div className="detail-grid">
-          <div className="detail-item">
-            <label>ID:</label>
-            <span>#{business.id}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Nombre del Negocio:</label>
-            <span className="business-name-text">{business.businessName}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Dirección:</label>
-            <span className="address-text">{business.address}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Localidad:</label>
-            <span className="locality-badge">
-              {getLocalityName(business.locality)}
-            </span>
-          </div>
-
-          <div className="detail-item">
-            <label>Dueño:</label>
-            <span className="owner-badge">{getOwnerName(business.owner)}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Rating Promedio:</label>
-            <div className="business-rating">
-              <StarRating rating={business.averageRating} size="medium" />
-              <span className="rating-text">
-                {business.averageRating?.toFixed(1) || "0.0"}
-              </span>
-            </div>
-          </div>
-
-          <div className="detail-item">
-            <label>Depósito de Reserva:</label>
-            <span className="deposit-text">
-              {formatDepositPercentage(business.reservationDepositPercentage)}
-            </span>
-          </div>
-
-          <div className="detail-item">
-            <label>Horarios de Atención:</label>
-            <div className="schedule-text">
-              {(() => {
-                const DAYS = [
-                  { day: 1, name: "Lunes" },
-                  { day: 2, name: "Martes" },
-                  { day: 3, name: "Miércoles" },
-                  { day: 4, name: "Jueves" },
-                  { day: 5, name: "Viernes" },
-                  { day: 6, name: "Sábado" },
-                  { day: 7, name: "Domingo" },
-                ];
-                if (!business.schedule || business.schedule.length === 0) {
-                  return (
-                    <span className="schedule-closed">
-                      Sin horarios configurados
-                    </span>
-                  );
-                }
-                return DAYS.map(({ day, name }) => {
-                  const item = business.schedule.find((s) => s.day === day);
-                  const isOpen = item?.open !== null && item?.close !== null;
-                  return (
-                    <div key={day} className="schedule-row">
-                      <span className="schedule-day">{name}</span>
-                      {isOpen ? (
-                        <span className="schedule-hours">
-                          {item?.open} - {item?.close}
-                        </span>
-                      ) : (
-                        <span className="schedule-closed">Cerrado</span>
-                      )}
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          </div>
-
-          <div className="detail-item">
-            <label>Estado:</label>
+      {loading ? (
+        <LoadingSkeleton rows={6} label="Cargando negocio" />
+      ) : error || !business ? (
+        <ErrorBanner
+          title="No se pudo cargar el negocio"
+          message={error || "Negocio no encontrado"}
+        />
+      ) : (
+        <div className="admin-detail-card">
+          <div className="admin-detail-header">
+            <h2 className="admin-detail-header__title">{business.businessName}</h2>
             <span
-              className={`status-text ${business.active ? "status-active" : "status-inactive"}`}
+              className={`admin-badge ${
+                business.active ? "admin-badge--success" : "admin-badge--danger"
+              }`}
             >
               {business.active ? "Activo" : "Inactivo"}
             </span>
           </div>
 
-          <div className="detail-item">
-            <label>Fecha de Activación:</label>
-            <span className="date-text">
-              {formatDate(business.activatedAt)}
-            </span>
+          <div className="admin-detail-grid">
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">ID</span>
+              <span className="admin-detail-value">#{business.id}</span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Nombre del Negocio</span>
+              <span className="admin-detail-value">{business.businessName}</span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Dirección</span>
+              <span className="admin-detail-value">{business.address}</span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Localidad</span>
+              <span className="admin-badge admin-badge--info">
+                {getLocalityName(business.locality)}
+              </span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Dueño</span>
+              <span className="admin-badge admin-badge--info">{getOwnerName(business.owner)}</span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Rating Promedio</span>
+              <span className="admin-row-actions">
+                <StarRating rating={business.averageRating} size="medium" />
+                <span className="admin-detail-value">
+                  {business.averageRating?.toFixed(1) || "0.0"}
+                </span>
+              </span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Depósito de Reserva</span>
+              <span className="admin-detail-value">
+                {formatDepositPercentage(business.reservationDepositPercentage)}
+              </span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Estado</span>
+              <span className="admin-detail-value">
+                {business.active ? "Activo" : "Inactivo"}
+              </span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Fecha de Activación</span>
+              <span className="admin-detail-value">{formatDate(business.activatedAt)}</span>
+            </div>
+
+            <div className="admin-detail-row admin-detail-row--full">
+              <span className="admin-detail-label">Horarios de Atención</span>
+              <div className="admin-schedule">
+                {(() => {
+                  const DAYS = [
+                    { day: 1, name: "Lunes" },
+                    { day: 2, name: "Martes" },
+                    { day: 3, name: "Miércoles" },
+                    { day: 4, name: "Jueves" },
+                    { day: 5, name: "Viernes" },
+                    { day: 6, name: "Sábado" },
+                    { day: 7, name: "Domingo" },
+                  ];
+                  if (!business.schedule || business.schedule.length === 0) {
+                    return (
+                      <span className="admin-schedule__closed">
+                        Sin horarios configurados
+                      </span>
+                    );
+                  }
+                  return DAYS.map(({ day, name }) => {
+                    const item = business.schedule.find((s) => s.day === day);
+                    const isOpen = item?.open !== null && item?.close !== null;
+                    return (
+                      <div key={day} className="admin-schedule__row">
+                        <span className="admin-schedule__day">{name}</span>
+                        {isOpen ? (
+                          <span className="admin-schedule__hours">
+                            {item?.open} - {item?.close}
+                          </span>
+                        ) : (
+                          <span className="admin-schedule__closed">Cerrado</span>
+                        )}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          </div>
+
+          <div className="admin-detail-section">
+            <h3 className="admin-detail-section__title">Información Adicional</h3>
+            <dl className="admin-info-list">
+              <div className="admin-info-row">
+                <dt>Días abiertos:</dt>
+                <dd>
+                  {business.schedule?.filter((s) => s.open !== null).length || 0} de 7 días
+                </dd>
+              </div>
+              <div className="admin-info-row">
+                <dt>Política de Depósito:</dt>
+                <dd>
+                  {formatDepositPercentage(business.reservationDepositPercentage)} por reserva
+                </dd>
+              </div>
+              <div className="admin-info-row">
+                <dt>Satisfacción de Clientes:</dt>
+                <dd>
+                  <FaStar aria-hidden="true" /> {business.averageRating?.toFixed(1) || "0.0"} / 5.0
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
-
-        <div className="additional-info">
-          <h4>📊 Información Adicional</h4>
-          <div className="info-grid">
-            <div className="info-item">
-              <span className="info-label">Días abiertos:</span>
-              <span className="info-value">
-                {business.schedule?.filter((s) => s.open !== null).length || 0}{" "}
-                de 7 días
-              </span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Política de Depósito:</span>
-              <span className="info-value">
-                {formatDepositPercentage(business.reservationDepositPercentage)}{" "}
-                por reserva
-              </span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Satisfacción de Clientes:</span>
-              <span className="info-value">
-                {business.averageRating?.toFixed(1) || "0.0"} / 5.0 ⭐
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="detail-actions">
-        <Link
-          to={`/admin/business/update/${business.id}`}
-          className="edit-button"
-        >
-          ✏️ Editar Negocio
-        </Link>
-        <button onClick={handleDeleteClick} className="delete-button">
-          🗑️ Eliminar Negocio
-        </button>
-      </div>
+      )}
     </div>
   );
 };

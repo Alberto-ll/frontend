@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, Link, useOutletContext } from "react-router";
-import "../../../static/css/users/userDetail.css";
-import "../../../static/css/coupons/couponGetAll.css";
-import "../../../static/css/coupons/couponGetOne.css";
-import { couponService, userCouponService } from "../../../services";
+import { FaEdit, FaGift, FaTrash } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
+import { couponService, userCouponService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
 import {
   WELCOME_STATE_META,
@@ -14,6 +15,7 @@ import {
   isWelcomeCoupon,
 } from "../../../utils/couponStatus";
 import type { Coupon } from "../../../types/couponType";
+import "../../../static/css/adminUi.css";
 
 function formatDiscount(discount?: number): string {
   if (discount === undefined || discount === null) return "0%";
@@ -72,22 +74,18 @@ function CouponTypeBadge({
   now: Date;
 }) {
   if (!isWelcomeCoupon(coupon)) {
-    return (
-      <span className="coupon-type-badge coupon-type-badge--normal">
-        Cupón Normal
-      </span>
-    );
+    return <span className="admin-badge admin-badge--neutral">Cupón Normal</span>;
   }
 
   const meta = WELCOME_STATE_META[getWelcomeState(coupon, activeWelcomeId, now)];
 
   return (
-    <span className="coupon-type-badge coupon-type-badge--welcome">
-      <span aria-hidden="true">🎁</span>
+    <span className="admin-badge admin-badge--welcome">
+      <FaGift aria-hidden="true" />
       <span>Cupón de Bienvenida</span>
-      <span className="coupon-welcome-state" style={{ color: meta.color }}>
+      <span className="admin-badge__state" style={{ color: meta.color }}>
         <span
-          className="coupon-welcome-dot"
+          className="admin-badge__dot"
           style={{ backgroundColor: meta.color }}
           aria-hidden="true"
         />
@@ -102,7 +100,7 @@ function CouponStatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
 
   return (
     <span
-      className="coupon-status-badge"
+      className="admin-badge"
       style={{ backgroundColor: background, color }}
     >
       {label}
@@ -210,97 +208,61 @@ export default function CouponGetOne() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle del Cupón</h2>
-        <p className="loading-text">Cargando información del cupón...</p>
-      </div>
-    );
-  }
-
+  // Vista de búsqueda manual cuando no hay ID en la URL ni cupón cargado.
   if (!id && !coupon) {
     return (
-      <div className="detail-container">
-        <h2 className="detail-title">🎟️ Buscar Cupón por ID</h2>
-        <form
-          onSubmit={handleManualSearch}
-          style={{ maxWidth: "400px", marginTop: "1.5rem" }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <label htmlFor="searchId" style={{ fontWeight: 600 }}>
-              ID del Cupón:
-            </label>
-            <div style={{ display: "flex", gap: "8px" }}>
+      <div className="admin-page">
+        <AdminPageHeader
+          title="Buscar Cupón por ID"
+          subtitle="Ingresá el identificador del cupón que querés consultar."
+          breadcrumbs={[
+            { label: 'Dashboard', to: '/admin' },
+            { label: 'Cupones', to: '/admin/coupons/getAll' },
+            { label: 'Buscar' },
+          ]}
+        />
+
+        {error && <ErrorBanner message={error} />}
+
+        <form onSubmit={handleManualSearch} className="admin-form">
+          <div className="admin-form-grid">
+            <div className="admin-form-group">
+              <label htmlFor="searchId" className="admin-form-label">ID del Cupón</label>
               <input
                 id="searchId"
                 type="number"
+                className="admin-input"
                 value={searchId}
                 onChange={(e) => setSearchId(e.target.value)}
                 placeholder="Ingrese ID (ej: 1)"
                 required
-                style={{
-                  flex: 1,
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid #bdc3c7",
-                }}
               />
-              <button
-                type="submit"
-                style={{
-                  padding: "8px 16px",
-                  backgroundColor: "#2ecc71",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "6px",
-                  cursor: "pointer",
-                  fontWeight: 600,
-                }}
-              >
-                Buscar
-              </button>
             </div>
           </div>
-        </form>
-        {error && (
-          <div className="error-message" style={{ marginTop: "1rem" }}>
-            <p>❌ {error}</p>
+          <div className="admin-form-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Buscar
+            </button>
           </div>
-        )}
-      </div>
-    );
-  }
+        </form>
 
-  if (error || !coupon) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle del Cupón</h2>
-        <div className="error-message">
-          <p>❌ Error: {error || "Cupón no encontrado"}</p>
-        </div>
-        <button
-          onClick={() => navigate("/admin/coupons/getAll")}
-          className="back-button"
-        >
-          Volver a la lista
-        </button>
+        {loading && <LoadingSkeleton rows={4} label="Cargando cupón" />}
       </div>
     );
   }
 
   const now = new Date();
-  const welcome = isWelcomeCoupon(coupon);
-  const isActiveWelcome = activeWelcomeId !== null && coupon.id === activeWelcomeId;
-  const relativeExpiry = getRelativeExpiry(coupon.expiringDate, now);
+  const welcome = coupon ? isWelcomeCoupon(coupon) : false;
+  const isActiveWelcome = coupon !== null && activeWelcomeId !== null && coupon.id === activeWelcomeId;
+  const relativeExpiry = coupon ? getRelativeExpiry(coupon.expiringDate, now) : null;
 
   return (
-    <div className="detail-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Cupón"
         message="¿Estás seguro de que quieres eliminar este cupón? Esta acción no se puede deshacer."
-        itemName={`Cupón #${coupon.id} (${formatDiscount(coupon.discount)})`}
+        itemName={coupon ? `Cupón #${coupon.id} (${formatDiscount(coupon.discount)})` : undefined}
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Cupón"
@@ -308,113 +270,117 @@ export default function CouponGetOne() {
         isLoading={deleteModal.isLoading}
       />
 
-      <div className="detail-top-bar">
-        <button
-          onClick={() => navigate("/admin/coupons/getAll")}
-          className="back-nav-button"
-        >
-          ← Volver a la lista
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Detalle del Cupón"
+        subtitle={coupon ? `Cupón #${coupon.id}` : undefined}
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Cupones', to: '/admin/coupons/getAll' },
+          { label: 'Detalle' },
+        ]}
+        actions={
+          coupon ? (
+            <>
+              <Link to={`/admin/coupons/update/${coupon.id}`} className="admin-btn admin-btn--primary">
+                <FaEdit /> Editar
+              </Link>
+              <button type="button" onClick={handleDeleteClick} className="admin-btn admin-btn--danger">
+                <FaTrash /> Eliminar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-      <h2 className="detail-title">🎟️ Detalle del Cupón</h2>
+      {loading ? (
+        <LoadingSkeleton rows={4} label="Cargando cupón" />
+      ) : error || !coupon ? (
+        <ErrorBanner
+          title="No se pudo cargar el cupón"
+          message={error || "Cupón no encontrado"}
+        />
+      ) : (
+        <>
+          <div className="admin-detail-card">
+            <div className="admin-detail-grid">
+              <div className="admin-detail-row">
+                <span className="admin-detail-label">ID</span>
+                <span className="admin-detail-value">#{coupon.id}</span>
+              </div>
 
-      <div className="detail-card">
-        <div className="detail-grid">
-          <div className="detail-item">
-            <label>ID:</label>
-            <span>#{coupon.id}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Tipo:</label>
-            <div>
-              <CouponTypeBadge
-                coupon={coupon}
-                activeWelcomeId={activeWelcomeId}
-                now={now}
-              />
-            </div>
-          </div>
-
-          <div className="detail-item">
-            <label>Descuento:</label>
-            <span
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: "bold",
-                color: "#38bdf8",
-              }}
-            >
-              {formatDiscount(coupon.discount)}
-            </span>
-          </div>
-
-          <div className="detail-item">
-            <label>Estado:</label>
-            <div>
-              <CouponStatusBadge coupon={coupon} now={now} />
-            </div>
-          </div>
-
-          <div className="detail-item">
-            <label>Fecha de Vencimiento:</label>
-            <div className="coupon-expiry">
-              <span className="coupon-expiry-date">
-                {formatDate(coupon.expiringDate)}
-              </span>
-              {relativeExpiry && (
-                <span
-                  className={`coupon-expiry-hint ${
-                    relativeExpiry.tone === "expired"
-                      ? "is-expired"
-                      : relativeExpiry.tone === "soon"
-                        ? "is-soon"
-                        : ""
-                  }`}
-                >
-                  {relativeExpiry.text}
+              <div className="admin-detail-row">
+                <span className="admin-detail-label">Tipo</span>
+                <span>
+                  <CouponTypeBadge
+                    coupon={coupon}
+                    activeWelcomeId={activeWelcomeId}
+                    now={now}
+                  />
                 </span>
+              </div>
+
+              <div className="admin-detail-row">
+                <span className="admin-detail-label">Descuento</span>
+                <span className="admin-detail-value">{formatDiscount(coupon.discount)}</span>
+              </div>
+
+              <div className="admin-detail-row">
+                <span className="admin-detail-label">Estado</span>
+                <span>
+                  <CouponStatusBadge coupon={coupon} now={now} />
+                </span>
+              </div>
+
+              <div className="admin-detail-row">
+                <span className="admin-detail-label">Fecha de Vencimiento</span>
+                <div className="admin-expiry">
+                  <span className="admin-expiry__date">
+                    {formatDate(coupon.expiringDate)}
+                  </span>
+                  {relativeExpiry && (
+                    <span
+                      className={`admin-expiry__hint ${
+                        relativeExpiry.tone === "expired"
+                          ? "admin-expiry__hint--expired"
+                          : relativeExpiry.tone === "soon"
+                            ? "admin-expiry__hint--soon"
+                            : ""
+                      }`}
+                    >
+                      {relativeExpiry.text}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {assignmentCount !== null && (
+                <div className="admin-detail-row">
+                  <span className="admin-detail-label">Asignaciones</span>
+                  <span className="admin-detail-value">
+                    {assignmentCount}{" "}
+                    {assignmentCount === 1 ? "asignación" : "asignaciones"}
+                  </span>
+                </div>
               )}
             </div>
           </div>
 
-          {assignmentCount !== null && (
-            <div className="detail-item">
-              <label>Asignaciones:</label>
-              <span>
-                {assignmentCount}{" "}
-                {assignmentCount === 1 ? "asignación" : "asignaciones"}
-              </span>
+          {welcome && (
+            <div className="admin-alert admin-alert--info">
+              <FaGift className="admin-alert__icon" aria-hidden="true" />
+              <div>
+                <strong>Cupón de bienvenida</strong>
+                <p>Se asigna automáticamente a nuevos registros.</p>
+                {isActiveWelcome ? (
+                  <p>Este es el cupón de bienvenida actual.</p>
+                ) : (
+                  <p>No es el cupón de bienvenida vigente en este momento.</p>
+                )}
+              </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {welcome && (
-        <div className="coupon-detail-note">
-          <p className="coupon-detail-note-title">🎁 Cupón de bienvenida</p>
-          <p>Se asigna automáticamente a nuevos registros.</p>
-          {isActiveWelcome ? (
-            <p className="coupon-detail-note-active">
-              ✅ Este es el cupón de bienvenida actual.
-            </p>
-          ) : (
-            <p className="coupon-detail-note-inactive">
-              ⚠️ No es el cupón de bienvenida vigente en este momento.
-            </p>
-          )}
-        </div>
+        </>
       )}
-
-      <div className="detail-actions">
-        <Link to={`/admin/coupons/update/${coupon.id}`} className="edit-button">
-          ✏️ Editar Cupón
-        </Link>
-        <button onClick={handleDeleteClick} className="delete-button">
-          🗑️ Eliminar Cupón
-        </button>
-      </div>
     </div>
   );
 }

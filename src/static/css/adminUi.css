@@ -701,6 +701,11 @@
     white-space: nowrap;
 }
 
+.admin-detail-card .admin-badge {
+    white-space: normal;
+    flex-wrap: wrap;
+}
+
 .admin-badge--neutral {
     background: var(--admin-slate-100);
     border: 1px solid var(--admin-border);
@@ -812,6 +817,88 @@
     font-size: 0.75rem;
     font-weight: 500;
     color: var(--admin-slate-500);
+}
+
+/* ============ VISTA PREVIA DE IMAGEN ============ */
+
+.admin-image-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-1);
+    margin-top: var(--admin-space-2);
+}
+
+.admin-image-preview__frame {
+    position: relative;
+    display: inline-flex;
+    padding: 0.35rem;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-radius);
+    background: var(--admin-slate-50);
+    max-width: 100%;
+    align-self: flex-start;
+}
+
+.admin-image-preview__frame img {
+    max-width: 220px;
+    max-height: 140px;
+    object-fit: cover;
+    border-radius: var(--admin-radius-sm);
+    display: block;
+}
+
+.admin-image-preview__remove {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: var(--admin-danger);
+    color: var(--admin-on-dark);
+    font-size: 0.9rem;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.admin-image-preview__remove:hover {
+    background: var(--admin-danger-dark);
+}
+
+/* ============ HORARIOS ============ */
+
+.admin-schedule {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+}
+
+.admin-schedule__row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--admin-space-1);
+    padding: 0.2rem 0;
+    border-bottom: 1px dashed var(--admin-slate-100);
+    font-size: 0.88rem;
+}
+
+.admin-schedule__day {
+    font-weight: 600;
+    color: var(--admin-slate-500);
+}
+
+.admin-schedule__hours {
+    color: var(--admin-slate-700);
+}
+
+.admin-schedule__closed {
+    color: var(--admin-danger-dark);
+    font-weight: 600;
 }
 
 .admin-detail-image {
@@ -963,6 +1050,19 @@
     gap: var(--admin-space-2);
     padding-top: var(--admin-space-4);
     border-top: 1px solid var(--admin-border);
+}
+
+.admin-form-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--admin-space-2);
+}
+
+.admin-form-inline .admin-input,
+.admin-form-inline .admin-select {
+    flex: 1 1 220px;
+    width: auto;
 }
 
 .admin-form-actions .admin-btn {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Coupon } from "../../../types/couponType";
 import { useNavigate, useOutletContext } from "react-router";
-import "../../../static/css/users/userCreate.css";
-import "../../../static/css/coupons/couponGetAll.css";
+import { FaGift } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import "../../../static/css/adminUi.css";
 import "../../../static/css/coupons/couponAdd.css";
 import { errorHandler } from "../../../utils/errorHandler";
 import { getStatusInfo } from "../../../utils/couponStatus";
@@ -88,15 +90,15 @@ function WelcomeCouponPanel({
       }`}
     >
       <div className="coupon-welcome-panel-header">
-        <span className="coupon-type-badge coupon-type-badge--welcome">
-          <span aria-hidden="true">🎁</span>
+        <span className="admin-badge admin-badge--welcome">
+          <FaGift aria-hidden="true" />
           {isConflict
             ? "Cupón de bienvenida existente"
             : "Cupón de bienvenida activo"}
         </span>
         {status && (
           <span
-            className="coupon-status-badge"
+            className="admin-badge"
             style={{ backgroundColor: status.background, color: status.color }}
           >
             {status.label}
@@ -328,19 +330,18 @@ export default function CouponAdd() {
     !saving && Boolean(formData.discount) && Boolean(formData.expiringDate);
 
   return (
-    <div className="user-create-container">
-      <div className="user-create-header">
-        <h2>Crear Nuevo Cupón</h2>
-        <p className="user-create-subtitle">
-          Complete el formulario para dar de alta un cupón de descuento
-        </p>
-      </div>
+    <div className="admin-page">
+      <AdminPageHeader
+        title="Crear Nuevo Cupón"
+        subtitle="Complete el formulario para dar de alta un cupón de descuento."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Cupones', to: '/admin/coupons/getAll' },
+          { label: 'Crear' },
+        ]}
+      />
 
-      {error && (
-        <div className="error-message">
-          <p> {error}</p>
-        </div>
-      )}
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
 
       {conflict && (
         <div className="coupon-welcome-conflict">
@@ -349,7 +350,7 @@ export default function CouponAdd() {
             {conflict.id !== null && (
               <button
                 type="button"
-                className="coupon-welcome-view-button"
+                className="admin-btn admin-btn--soft"
                 onClick={() =>
                   navigate(`/admin/coupons/detail/${conflict.id}`)
                 }
@@ -359,14 +360,14 @@ export default function CouponAdd() {
             )}
             <button
               type="button"
-              className="save-button"
+              className="admin-btn admin-btn--primary"
               onClick={handleDismissConflictAndUnmark}
             >
               Crear cupón normal
             </button>
             <button
               type="button"
-              className="cancel-button"
+              className="admin-btn admin-btn--soft"
               onClick={handleCancel}
             >
               Cancelar
@@ -375,10 +376,10 @@ export default function CouponAdd() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="user-create-form">
-        <div className="form-section">
-          <div className="form-group">
-            <label htmlFor="discount">Descuento *</label>
+      <form onSubmit={handleSubmit} className="admin-form">
+        <div className="admin-form-grid">
+          <div className="admin-form-group">
+            <label htmlFor="discount" className="admin-form-label">Descuento *</label>
             <input
               type="number"
               id="discount"
@@ -390,42 +391,40 @@ export default function CouponAdd() {
               max="100"
               placeholder="Ej: 20"
               required
-              className="form-input"
+              className="admin-input"
             />
-            <small className="form-help">
+            <small className="admin-form-help">
               {formData.discount ? (
-                <span className="input-valid">
-                  ✓ Descuento resultante: {getCalculatedDiscountDisplay()}
+                <span className="admin-form-hint--valid">
+                  Descuento resultante: {getCalculatedDiscountDisplay()}
                 </span>
               ) : (
-                <span className="input-help">Ingresa el porcentaje (ej: 20 = 20%)</span>
+                <span>Ingresa el porcentaje (ej: 20 = 20%)</span>
               )}
             </small>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="status">Estado *</label>
+          <div className="admin-form-group">
+            <label htmlFor="status" className="admin-form-label">Estado *</label>
             <select
               id="status"
               name="status"
               value={formData.status}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-select"
             >
               <option value="activo">Activo</option>
               <option value="inactivo">Inactivo</option>
               <option value="expirado">Expirado</option>
             </select>
-            <small className="form-help">
-              <span className="input-help">
-                Estado de disponibilidad del cupón
-              </span>
+            <small className="admin-form-help">
+              Estado de disponibilidad del cupón
             </small>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="expiringDate">Fecha de Vencimiento *</label>
+          <div className="admin-form-group">
+            <label htmlFor="expiringDate" className="admin-form-label">Fecha de Vencimiento *</label>
             <input
               type="date"
               id="expiringDate"
@@ -433,27 +432,18 @@ export default function CouponAdd() {
               value={formData.expiringDate}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-input"
             />
-            <small className="form-help">
-              <span className="input-help">
-                Fecha límite para utilizar el cupón
-              </span>
+            <small className="admin-form-help">
+              Fecha límite para utilizar el cupón
             </small>
           </div>
 
-          <div className="form-group">
+          <div className="admin-form-group">
             <label
               htmlFor="isWelcome"
+              className={`admin-checkbox${welcomeBlocked || loadingWelcome ? ' admin-checkbox--disabled' : ''}`}
               title={welcomeBlocked ? WELCOME_EXISTS_TOOLTIP : undefined}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.6rem",
-                cursor:
-                  welcomeBlocked || loadingWelcome ? "not-allowed" : "pointer",
-                fontWeight: 600,
-              }}
             >
               <input
                 type="checkbox"
@@ -464,20 +454,11 @@ export default function CouponAdd() {
                 disabled={loadingWelcome || welcomeBlocked || saving}
                 aria-describedby="isWelcome-help"
                 title={welcomeBlocked ? WELCOME_EXISTS_TOOLTIP : undefined}
-                style={{
-                  width: "1.1rem",
-                  height: "1.1rem",
-                  accentColor: "var(--primary-color)",
-                  cursor:
-                    welcomeBlocked || loadingWelcome
-                      ? "not-allowed"
-                      : "pointer",
-                }}
               />
-              <span>🎁 Cupón de bienvenida</span>
+              <span><FaGift aria-hidden="true" /> Cupón de bienvenida</span>
             </label>
 
-            <small id="isWelcome-help" className="form-help">
+            <small id="isWelcome-help" className="admin-form-help">
               <span className="coupon-welcome-help-line">
                 Solo puede haber un cupón de bienvenida activo a la vez
               </span>
@@ -519,36 +500,28 @@ export default function CouponAdd() {
         </div>
 
         {formData.discount && formData.expiringDate && (
-          <div className="form-preview">
-            <h3>Vista previa del cupón:</h3>
-            <div className="preview-card">
-              <p>
-                <strong>Descuento:</strong> {getCalculatedDiscountDisplay()}
-              </p>
-              <p>
-                <strong>Estado:</strong> {formData.status}
-              </p>
-              <p>
-                <strong>Vencimiento:</strong> {formData.expiringDate}
-              </p>
-              <p>
-                <strong>Tipo:</strong>{" "}
-                {formData.isWelcome ? "Cupón de bienvenida" : "Cupón normal"}
-              </p>
-            </div>
+          <div className="admin-form-preview">
+            <h3>Vista previa del cupón</h3>
+            <p><strong>Descuento:</strong> {getCalculatedDiscountDisplay()}</p>
+            <p><strong>Estado:</strong> {formData.status}</p>
+            <p><strong>Vencimiento:</strong> {formData.expiringDate}</p>
+            <p>
+              <strong>Tipo:</strong>{" "}
+              {formData.isWelcome ? "Cupón de bienvenida" : "Cupón normal"}
+            </p>
           </div>
         )}
 
-        <div className="form-actions">
+        <div className="admin-form-actions">
           <button
             type="button"
             onClick={handleCancel}
-            className="cancel-button"
+            className="admin-btn admin-btn--soft"
             disabled={saving}
           >
             Cancelar
           </button>
-          <button type="submit" className="save-button" disabled={!canSubmit}>
+          <button type="submit" className="admin-btn admin-btn--primary" disabled={!canSubmit}>
             {saving ? "Creando..." : "Crear Cupón"}
           </button>
         </div>

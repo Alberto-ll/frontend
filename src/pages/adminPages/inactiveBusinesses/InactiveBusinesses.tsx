@@ -133,7 +133,6 @@ export default function InactiveBusinesses() {
 
     const handleRetry = () => {
         setError(false);
-        getAll();
     };
 
     const columns: AdminTableColumn<BusinessData>[] = [

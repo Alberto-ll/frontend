@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
-import '../../../static/css/users/userCreate.css';
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
 import { localityService } from '../../../services';
+import '../../../static/css/adminUi.css';
 
 const LocalityCreate = () => {
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +28,7 @@ const LocalityCreate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -34,7 +36,7 @@ const LocalityCreate = () => {
       if (!formData.name.trim()) {
         throw new Error('El nombre de la localidad es obligatorio');
       }
-      
+
       if (!formData.postal_code.trim()) {
         throw new Error('El código postal es obligatorio');
       }
@@ -53,7 +55,7 @@ const LocalityCreate = () => {
 
       showNotification('Localidad creada con éxito', 'success');
       navigate('/admin/localities/getAll');
-      
+
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Error al crear localidad';
       setError(errorMessage);
@@ -68,19 +70,23 @@ const LocalityCreate = () => {
   };
 
   return (
-    <div className="update-container">
-      <h2 className="update-title">Crear Nueva Localidad</h2>
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
-      )}
+    <div className="admin-page">
+      <AdminPageHeader
+        title="Crear Nueva Localidad"
+        subtitle="Registrá una ciudad o zona con su código postal y provincia."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Localidades', to: '/admin/localities/getAll' },
+          { label: 'Crear' },
+        ]}
+      />
 
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="name">Nombre de la Localidad</label>
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      <form onSubmit={handleSubmit} className="admin-form">
+        <div className="admin-form-grid">
+          <div className="admin-form-group">
+            <label htmlFor="name" className="admin-form-label">Nombre de la Localidad</label>
             <input
               type="text"
               id="name"
@@ -88,13 +94,13 @@ const LocalityCreate = () => {
               value={formData.name}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-input"
               placeholder="Ingrese el nombre de la localidad"
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="postal_code">Código Postal</label>
+          <div className="admin-form-group">
+            <label htmlFor="postal_code" className="admin-form-label">Código Postal</label>
             <input
               type="number"
               id="postal_code"
@@ -102,16 +108,14 @@ const LocalityCreate = () => {
               value={formData.postal_code}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-input"
               placeholder="Ej: 1642"
               min="1"
             />
           </div>
-        </div>
 
-        <div className="form-row">
-          <div className="form-group full-width">
-            <label htmlFor="province">Provincia</label>
+          <div className="admin-form-group admin-form-group--full">
+            <label htmlFor="province" className="admin-form-label">Provincia</label>
             <input
               type="text"
               id="province"
@@ -119,24 +123,24 @@ const LocalityCreate = () => {
               value={formData.province}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-input"
               placeholder="Ingrese la provincia"
             />
           </div>
         </div>
 
-        <div className="form-actions">
+        <div className="admin-form-actions">
           <button
             type="button"
             onClick={handleCancel}
-            className="cancel-button"
+            className="admin-btn admin-btn--soft"
             disabled={saving}
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="save-button"
+            className="admin-btn admin-btn--primary"
             disabled={saving || !formData.name.trim() || !formData.postal_code.trim() || !formData.province.trim()}
           >
             {saving ? 'Creando...' : 'Crear Localidad'}

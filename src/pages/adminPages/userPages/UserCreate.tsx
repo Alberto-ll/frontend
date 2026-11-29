@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
-import '../../../static/css/users/userCreate.css';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { categoryService, userService } from '../../../services';
 import type { Category } from '../../../types/categoryType';
 import type { User } from '../../../types/userType';
+import '../../../static/css/adminUi.css';
 
 const UserCreate = () => {
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,7 +32,7 @@ const UserCreate = () => {
       try {
         setLoading(true);
         setError(null);
-        
+
         const categoriesData = await categoryService.getAll();
         setCategories(Array.isArray(categoriesData) ? categoriesData as unknown as Category[] : []);
 
@@ -54,7 +57,7 @@ const UserCreate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -63,11 +66,11 @@ const UserCreate = () => {
       if (!formData.name.trim()) {
         throw new Error('El nombre es obligatorio');
       }
-      
+
       if (!formData.surname.trim()) {
         throw new Error('El apellido es obligatorio');
       }
-      
+
       if (!formData.email.trim()) {
         throw new Error('El email es obligatorio');
       }
@@ -99,7 +102,7 @@ const UserCreate = () => {
 
       showNotification('Usuario creado con éxito', 'success');
       navigate('/admin/users/getAll');
-      
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear usuario');
     } finally {
@@ -111,146 +114,139 @@ const UserCreate = () => {
     navigate('/admin/users/getAll');
   };
 
-  if (loading) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Crear Nuevo Usuario</h2>
-        <div className="loading-message">
-          <p>Cargando categorías...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="update-container">
-      <h2 className="update-title">Crear Nuevo Usuario</h2>
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
-      )}
+    <div className="admin-page">
+      <AdminPageHeader
+        title="Crear Nuevo Usuario"
+        subtitle="Completá los datos para dar de alta una cuenta en la plataforma."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Usuarios', to: '/admin/users/getAll' },
+          { label: 'Crear' },
+        ]}
+      />
 
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="name">Nombre</label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese el nombre"
-            />
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      {loading ? (
+        <LoadingSkeleton rows={3} label="Cargando categorías" />
+      ) : (
+        <form onSubmit={handleSubmit} className="admin-form">
+          <div className="admin-form-grid">
+            <div className="admin-form-group">
+              <label htmlFor="name" className="admin-form-label">Nombre</label>
+              <input
+                type="text"
+                id="name"
+                name="name"
+                value={formData.name}
+                onChange={handleInputChange}
+                required
+                className="admin-input"
+                placeholder="Ingrese el nombre"
+              />
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="surname" className="admin-form-label">Apellido</label>
+              <input
+                type="text"
+                id="surname"
+                name="surname"
+                value={formData.surname}
+                onChange={handleInputChange}
+                required
+                className="admin-input"
+                placeholder="Ingrese el apellido"
+              />
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="email" className="admin-form-label">Email</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email}
+                onChange={handleInputChange}
+                required
+                className="admin-input"
+                placeholder="usuario@ejemplo.com"
+              />
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="phoneNumber" className="admin-form-label">Teléfono</label>
+              <input
+                type="tel"
+                id="phoneNumber"
+                name="phoneNumber"
+                value={formData.phoneNumber}
+                onChange={handleInputChange}
+                className="admin-input"
+                placeholder="Ingrese el teléfono (opcional)"
+              />
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="categoryId" className="admin-form-label">Categoría</label>
+              <select
+                id="categoryId"
+                name="categoryId"
+                value={formData.categoryId}
+                onChange={handleInputChange}
+                className="admin-select"
+              >
+                <option value="">Seleccione una categoría (opcional)</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.usertype || category.description}
+                  </option>
+                ))}
+              </select>
+              {categories.length === 0 && (
+                <small className="admin-form-help">
+                  Las categorías no están disponibles, se puede crear el usuario sin categoría
+                </small>
+              )}
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="password" className="admin-form-label">Contraseña</label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleInputChange}
+                required
+                className="admin-input"
+                placeholder="Ingrese la contraseña"
+                minLength={6}
+              />
+              <small className="admin-form-help">Mínimo 6 caracteres</small>
+            </div>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="surname">Apellido</label>
-            <input
-              type="text"
-              id="surname"
-              name="surname"
-              value={formData.surname}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese el apellido"
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="usuario@ejemplo.com"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="phoneNumber">Teléfono</label>
-            <input
-              type="tel"
-              id="phoneNumber"
-              name="phoneNumber"
-              value={formData.phoneNumber}
-              onChange={handleInputChange}
-              className="form-input"
-              placeholder="Ingrese el teléfono (opcional)"
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="categoryId">Categoría</label>
-            <select
-              id="categoryId"
-              name="categoryId"
-              value={formData.categoryId}
-              onChange={handleInputChange}
-              className="form-select"
+          <div className="admin-form-actions">
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="admin-btn admin-btn--soft"
+              disabled={saving}
             >
-              <option value="">Seleccione una categoría (opcional)</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.usertype || category.description}
-                </option>
-              ))}
-            </select>
-            {categories.length === 0 && (
-              <small className="form-help">
-                Las categorías no están disponibles, se puede crear el usuario sin categoría
-              </small>
-            )}
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={saving}
+            >
+              {saving ? 'Creando...' : 'Crear Usuario'}
+            </button>
           </div>
-
-          <div className="form-group">
-            <label htmlFor="password">Contraseña</label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              value={formData.password}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese la contraseña"
-              minLength={6}
-            />
-            <small className="form-help">Mínimo 6 caracteres</small>
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving}
-          >
-            {saving ? 'Creando...' : 'Crear Usuario'}
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
     </div>
   );
 };

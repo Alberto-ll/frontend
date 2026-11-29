@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router";
-import '../../../static/css/users/userUpdate.css';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { categoryService, userService } from '../../../services';
 
 import type { User } from '../../../types/userType';
 import type { Category } from '../../../types/categoryType';
+import '../../../static/css/adminUi.css';
 
 const UserUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [user, setUser] = useState<User | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,19 +42,19 @@ const UserUpdate = () => {
         ]);
 
         let categoriesArray: Category[] = [];
-        
+
         if (Array.isArray(categoryResponseData)) {
           categoriesArray = categoryResponseData as unknown as Category[];
         }
-        
+
         setCategories(categoriesArray);
 
         const user = userResponseData as unknown as User;
-        
+
         setUser(user);
 
         let currentCategoryId = '';
-        
+
         if (user.category && user.category.id) {
           currentCategoryId = String(user.category.id);
         }
@@ -88,7 +91,7 @@ const UserUpdate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -105,7 +108,7 @@ const UserUpdate = () => {
 
       showNotification('Usuario actualizado con éxito', 'success');
       navigate(`/admin/users/detail/${id}`);
-      
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al actualizar usuario');
     } finally {
@@ -117,186 +120,149 @@ const UserUpdate = () => {
     navigate(`/admin/users/detail/${id}`);
   };
 
-
-  if (loading) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Usuario</h2>
-        <div className="loading-message">
-          <p>Cargando datos del usuario...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error && !user) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Usuario</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button onClick={() => navigate('/admin/users/getAll')} className="cancel-button">
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="update-container">
-      <h2 className="update-title">
-        ✏️ Actualizar Usuario: {user?.name} {user?.surname}
-      </h2>
-      
-      {user?.category && (
-        <div className="user-subtitle">
-          <span className="current-category-subtitle">
-            📋 Categoría actual: <strong>{user.category.description}</strong> ({user.category.usertype})
-          </span>
-        </div>
-      )}
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
-      )}
+    <div className="admin-page">
+      <AdminPageHeader
+        title={user ? `Actualizar Usuario: ${user.name} ${user.surname}` : 'Actualizar Usuario'}
+        subtitle="Modificá los datos de la cuenta y guardá los cambios."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Usuarios', to: '/admin/users/getAll' },
+          { label: 'Editar' },
+        ]}
+      />
 
-      {user?.category && (
-        <div className="current-user-info">
-          <h3>📊 Información Actual del Usuario</h3>
-          <div className="info-card">
-            <div className="info-item">
-              <span className="info-label">Nombre Completo:</span>
-              <span className="info-value">{user.name} {user.surname}</span>
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      {loading ? (
+        <LoadingSkeleton rows={5} label="Cargando usuario" />
+      ) : (
+        <>
+          {user?.category && (
+            <div className="admin-form-preview">
+              <h3>Información actual</h3>
+              <dl className="admin-info-list">
+                <div className="admin-info-row">
+                  <dt>Nombre completo:</dt>
+                  <dd>{user.name} {user.surname}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Email:</dt>
+                  <dd>{user.email}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Categoría actual:</dt>
+                  <dd>{user.category.description} ({user.category.usertype})</dd>
+                </div>
+              </dl>
             </div>
-            <div className="info-item">
-              <span className="info-label">Email:</span>
-              <span className="info-value">{user.email}</span>
+          )}
+
+          <form onSubmit={handleSubmit} className="admin-form">
+            <div className="admin-form-grid">
+              <div className="admin-form-group">
+                <label htmlFor="name" className="admin-form-label">Nombre</label>
+                <input
+                  type="text"
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ingrese el nombre"
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="surname" className="admin-form-label">Apellido</label>
+                <input
+                  type="text"
+                  id="surname"
+                  name="surname"
+                  value={formData.surname}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ingrese el apellido"
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="email" className="admin-form-label">Email</label>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="ejemplo@correo.com"
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="phoneNumber" className="admin-form-label">Teléfono (opcional)</label>
+                <input
+                  type="tel"
+                  id="phoneNumber"
+                  name="phoneNumber"
+                  value={formData.phoneNumber}
+                  onChange={handleInputChange}
+                  className="admin-input"
+                  placeholder="+54 11 1234-5678"
+                />
+              </div>
+
+              <div className="admin-form-group admin-form-group--full">
+                <label htmlFor="categoryId" className="admin-form-label">Categoría del Usuario</label>
+                <select
+                  id="categoryId"
+                  name="categoryId"
+                  value={formData.categoryId}
+                  onChange={handleInputChange}
+                  className="admin-select"
+                >
+                  <option value="">Cambiar a: Sin categoría</option>
+                  {Array.isArray(categories) && categories.length > 0 ? (
+                    categories.map(category => (
+                      <option key={category.id} value={category.id}>
+                        Cambiar a: {category.description} ({category.usertype})
+                      </option>
+                    ))
+                  ) : (
+                    <option value="" disabled>
+                      {categories.length === 0 ? 'No hay categorías disponibles' : 'Cargando categorías...'}
+                    </option>
+                  )}
+                </select>
+                <small className="admin-form-help">
+                  Seleccione una nueva categoría si desea cambiarla
+                </small>
+              </div>
             </div>
-            <div className="info-item">
-              <span className="info-label">Categoría Actual:</span>
-              <span className="info-value category-highlight">
-                {user.category.description} ({user.category.usertype})
-              </span>
+
+            <div className="admin-form-actions">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="admin-btn admin-btn--soft"
+                disabled={saving}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="admin-btn admin-btn--primary"
+                disabled={saving || !formData.name.trim() || !formData.surname.trim() || !formData.email.trim()}
+              >
+                {saving ? 'Actualizando...' : 'Actualizar Usuario'}
+              </button>
             </div>
-          </div>
-        </div>
+          </form>
+        </>
       )}
-
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="name">Nombre</label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese el nombre"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="surname">Apellido</label>
-            <input
-              type="text"
-              id="surname"
-              name="surname"
-              value={formData.surname}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese el apellido"
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="ejemplo@correo.com"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="phoneNumber">Teléfono (opcional)</label>
-            <input
-              type="tel"
-              id="phoneNumber"
-              name="phoneNumber"
-              value={formData.phoneNumber}
-              onChange={handleInputChange}
-              className="form-input"
-              placeholder="+54 11 1234-5678"
-            />
-          </div>
-        </div>
-
-        {/* Campo de categoría */}
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="categoryId">Categoría del Usuario</label>
-            
-            <select
-              id="categoryId"
-              name="categoryId"
-              value={formData.categoryId}
-              onChange={handleInputChange}
-              className="form-select"
-            >
-              <option value="">Cambiar a: Sin categoría</option>
-              {Array.isArray(categories) && categories.length > 0 ? (
-                categories.map(category => (
-                  <option key={category.id} value={category.id}>
-                    Cambiar a: {category.description} ({category.usertype})
-                  </option>
-                ))
-              ) : (
-                <option value="" disabled>
-                  {categories.length === 0 ? 'No hay categorías disponibles' : 'Cargando categorías...'}
-                </option>
-              )}
-            </select>
-            
-            <small className="form-help">
-              <span className="input-help">
-                Seleccione una nueva categoría si desea cambiarla
-              </span>
-            </small>
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving || !formData.name.trim() || !formData.surname.trim() || !formData.email.trim()}
-          >
-            {saving ? 'Actualizando...' : 'Actualizar Usuario'}
-          </button>
-        </div>
-      </form>
     </div>
   );
 };

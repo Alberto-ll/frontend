@@ -1,10 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useOutletContext } from "react-router";
+import { FaCheck, FaExclamationTriangle, FaInfoCircle } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import { localityService, userService, businessService } from '../../../services';
 import { ScheduleEditor } from '../../../components/ScheduleEditor';
 import type { ScheduleItem } from '../../../types/businessType';
 import type { Locality } from '../../../types/localityType';
 import type { User } from '../../../types/userType';
+import '../../../static/css/adminUi.css';
 
 const BusinessCreate = () => {
   const navigate = useNavigate();
@@ -71,7 +76,7 @@ const BusinessCreate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -80,7 +85,7 @@ const BusinessCreate = () => {
       if (!formData.businessName.trim()) {
         throw new Error('El nombre del negocio es obligatorio');
       }
-      
+
       if (!formData.address.trim()) {
         throw new Error('La dirección es obligatoria');
       }
@@ -116,10 +121,10 @@ const BusinessCreate = () => {
       };
 
       await businessService.add(createData);
-      
+
       showNotification('Negocio creado con éxito. Debe ser activado por un administrador.', 'success');
       navigate('/admin/business/getAll');
-      
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear negocio');
     } finally {
@@ -134,200 +139,182 @@ const BusinessCreate = () => {
   // Calcular porcentaje en formato legible
   const depositPercentageDisplay = (parseFloat(formData.reservationDepositPercentage) * 100).toFixed(1);
 
-  if (loadingData) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Crear Nuevo Negocio</h2>
-        <div className="loading-container">
-          <div className="loading-spinner"></div>
-          <p className="loading-text">Cargando datos...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="update-container">
-      <h2 className="update-title">Crear Nuevo Negocio</h2>
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
-      )}
+    <div className="admin-page">
+      <AdminPageHeader
+        title="Crear Nuevo Negocio"
+        subtitle="Registrá el predio, asigná un dueño y configurá sus horarios."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Negocios', to: '/admin/business/getAll' },
+          { label: 'Crear' },
+        ]}
+      />
 
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="businessName">Nombre del Negocio</label>
-            <input
-              type="text"
-              id="businessName"
-              name="businessName"
-              value={formData.businessName}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ej: Canchas Deportivas XYZ"
-              maxLength={100}
-            />
-            <small className="form-help">
-              {formData.businessName.length > 0 ? (
-                formData.businessName.length >= 3 ? (
-                  <span className="input-valid">
-                    ✓ Nombre válido ({formData.businessName.length} caracteres)
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      {loadingData ? (
+        <LoadingSkeleton rows={5} label="Cargando datos" />
+      ) : (
+        <form onSubmit={handleSubmit} className="admin-form">
+          <div className="admin-form-grid">
+            <div className="admin-form-group">
+              <label htmlFor="businessName" className="admin-form-label">Nombre del Negocio</label>
+              <input
+                type="text"
+                id="businessName"
+                name="businessName"
+                value={formData.businessName}
+                onChange={handleInputChange}
+                required
+                className="admin-input"
+                placeholder="Ej: Canchas Deportivas XYZ"
+                maxLength={100}
+              />
+              <small className="admin-form-help">
+                {formData.businessName.length > 0 ? (
+                  formData.businessName.length >= 3 ? (
+                    <span className="admin-form-hint--valid">
+                      <FaCheck aria-hidden="true" /> Nombre válido ({formData.businessName.length} caracteres)
+                    </span>
+                  ) : (
+                    <span className="admin-form-hint--invalid">
+                      <FaExclamationTriangle aria-hidden="true" /> Faltan {3 - formData.businessName.length} caracteres más
+                    </span>
+                  )
+                ) : (
+                  <span>Ingrese al menos 3 caracteres para el nombre del negocio</span>
+                )}
+              </small>
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="address" className="admin-form-label">Dirección</label>
+              <input
+                type="text"
+                id="address"
+                name="address"
+                value={formData.address}
+                onChange={handleInputChange}
+                required
+                className="admin-input"
+                placeholder="Ej: Calle Principal 123"
+                maxLength={200}
+              />
+              <small className="admin-form-help">
+                {formData.address.length > 0 ? (
+                  formData.address.length >= 5 ? (
+                    <span className="admin-form-hint--valid">
+                      <FaCheck aria-hidden="true" /> Dirección válida
+                    </span>
+                  ) : (
+                    <span className="admin-form-hint--invalid">
+                      <FaExclamationTriangle aria-hidden="true" /> Dirección muy corta
+                    </span>
+                  )
+                ) : (
+                  <span>Ingrese la dirección completa del negocio</span>
+                )}
+              </small>
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="localityId" className="admin-form-label">Localidad</label>
+              <select
+                id="localityId"
+                name="localityId"
+                value={formData.localityId}
+                onChange={handleInputChange}
+                required
+                className="admin-select"
+              >
+                <option value="">Seleccione una localidad</option>
+                {localities.map(locality => (
+                  <option key={locality.id} value={locality.id}>
+                    {locality.name}
+                  </option>
+                ))}
+              </select>
+              <small className="admin-form-help">
+                {formData.localityId ? (
+                  <span className="admin-form-hint--valid">
+                    <FaCheck aria-hidden="true" /> Localidad seleccionada
                   </span>
                 ) : (
-                  <span className="input-invalid">
-                    ⚠ Faltan {3 - formData.businessName.length} caracteres más
-                  </span>
-                )
-              ) : (
-                <span className="input-help">
-                  Ingrese al menos 3 caracteres para el nombre del negocio
-                </span>
-              )}
-            </small>
-          </div>
+                  <span>Seleccione la localidad donde se encuentra el negocio</span>
+                )}
+              </small>
+            </div>
 
-          <div className="form-group">
-            <label htmlFor="address">Dirección</label>
-            <input
-              type="text"
-              id="address"
-              name="address"
-              value={formData.address}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ej: Calle Principal 123"
-              maxLength={200}
-            />
-            <small className="form-help">
-              {formData.address.length > 0 ? (
-                formData.address.length >= 5 ? (
-                  <span className="input-valid">
-                    ✓ Dirección válida
+            <div className="admin-form-group">
+              <label htmlFor="ownerId" className="admin-form-label">Dueño del Negocio</label>
+              <select
+                id="ownerId"
+                name="ownerId"
+                value={formData.ownerId}
+                onChange={handleInputChange}
+                required
+                className="admin-select"
+              >
+                <option value="">Seleccione un dueño</option>
+                {owners.map(owner => (
+                  <option key={owner.id} value={owner.id}>
+                    {owner.name} ({owner.email})
+                  </option>
+                ))}
+              </select>
+              <small className="admin-form-help">
+                {formData.ownerId ? (
+                  <span className="admin-form-hint--valid">
+                    <FaCheck aria-hidden="true" /> Dueño seleccionado
                   </span>
                 ) : (
-                  <span className="input-invalid">
-                    ⚠ Dirección muy corta
-                  </span>
-                )
-              ) : (
-                <span className="input-help">
-                  Ingrese la dirección completa del negocio
-                </span>
-              )}
-            </small>
-          </div>
-        </div>
+                  <span>Seleccione el usuario que será dueño de este negocio</span>
+                )}
+              </small>
+            </div>
 
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="localityId">Localidad</label>
-            <select
-              id="localityId"
-              name="localityId"
-              value={formData.localityId}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-            >
-              <option value="">Seleccione una localidad</option>
-              {localities.map(locality => (
-                <option key={locality.id} value={locality.id}>
-                  {locality.name}
-                </option>
-              ))}
-            </select>
-            <small className="form-help">
-              {formData.localityId ? (
-                <span className="input-valid">
-                  ✓ Localidad seleccionada
-                </span>
-              ) : (
-                <span className="input-help">
-                  Seleccione la localidad donde se encuentra el negocio
-                </span>
-              )}
-            </small>
-          </div>
+            <div className="admin-form-group">
+              <label htmlFor="reservationDepositPercentage" className="admin-form-label">
+                Porcentaje de Depósito de Reserva ({depositPercentageDisplay}%)
+              </label>
+              <input
+                type="range"
+                id="reservationDepositPercentage"
+                name="reservationDepositPercentage"
+                value={formData.reservationDepositPercentage}
+                onChange={handleInputChange}
+                min="0"
+                max="1"
+                step="0.05"
+                className="admin-input"
+              />
+              <small className="admin-form-help">
+                Porcentaje del total que se cobra como depósito al hacer una reserva (0% a 100%)
+              </small>
+            </div>
 
-          <div className="form-group">
-            <label htmlFor="ownerId">Dueño del Negocio</label>
-            <select
-              id="ownerId"
-              name="ownerId"
-              value={formData.ownerId}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-            >
-              <option value="">Seleccione un dueño</option>
-              {owners.map(owner => (
-                <option key={owner.id} value={owner.id}>
-                  {owner.name} ({owner.email})
-                </option>
-              ))}
-            </select>
-            <small className="form-help">
-              {formData.ownerId ? (
-                <span className="input-valid">
-                  ✓ Dueño seleccionado
-                </span>
-              ) : (
-                <span className="input-help">
-                  Seleccione el usuario que será dueño de este negocio
-                </span>
-              )}
-            </small>
-          </div>
-        </div>
+            <div className="admin-form-group">
+              <span className="admin-form-label">
+                <FaInfoCircle aria-hidden="true" /> Estado del Negocio
+              </span>
+              <div className="admin-form-preview">
+                <p><strong>Estado inicial:</strong> <span className="admin-form-hint--invalid">Inactivo</span></p>
+                <small className="admin-form-help">
+                  El negocio deberá ser activado por un administrador antes de poder operar.
+                </small>
+              </div>
+            </div>
 
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="reservationDepositPercentage">
-              Porcentaje de Depósito de Reserva ({depositPercentageDisplay}%)
-            </label>
-            <input
-              type="range"
-              id="reservationDepositPercentage"
-              name="reservationDepositPercentage"
-              value={formData.reservationDepositPercentage}
-              onChange={handleInputChange}
-              min="0"
-              max="1"
-              step="0.05"
-              className="form-input"
-            />
-            <small className="form-help">
-              Porcentaje del total que se cobra como depósito al hacer una reserva (0% a 100%)
-            </small>
-          </div>
-
-          <div className="form-group">
-            <label className="info-message">
-              ⓘ Estado del Negocio
-            </label>
-            <div className="preview-card" style={{marginTop: '0.5rem', padding: '1rem'}}>
-              <p><strong>Estado inicial:</strong> <span className="input-invalid">Inactivo</span></p>
-              <small>El negocio deberá ser activado por un administrador antes de poder operar.</small>
+            <div className="admin-form-group admin-form-group--full">
+              <ScheduleEditor value={schedule} onChange={setSchedule} />
             </div>
           </div>
-        </div>
 
-        <div className="form-row">
-          <div className="form-group" style={{ flex: 1 }}>
-            <ScheduleEditor value={schedule} onChange={setSchedule} />
-          </div>
-        </div>
-
-        {/* Previsualización del negocio */}
-        {(formData.businessName.trim() || formData.address.trim() || formData.localityId || formData.ownerId) && (
-          <div className="form-preview">
-            <h3>Vista previa del negocio:</h3>
-            <div className="preview-card">
+          {/* Previsualización del negocio */}
+          {(formData.businessName.trim() || formData.address.trim() || formData.localityId || formData.ownerId) && (
+            <div className="admin-form-preview">
+              <h3>Vista previa del negocio</h3>
               <p><strong>Nombre:</strong> {formData.businessName || 'No especificado'}</p>
               <p><strong>Dirección:</strong> {formData.address || 'No especificada'}</p>
               <p><strong>Localidad:</strong> {localities.find(l => l.id === parseInt(formData.localityId))?.name || 'No seleccionada'}</p>
@@ -338,29 +325,29 @@ const BusinessCreate = () => {
                   ? schedule.filter(s => s.open !== null).length + ' días abiertos'
                   : 'Sin horarios configurados'
               }</p>
-              <p><strong>Estado:</strong> <span className="input-invalid">Inactivo (requiere activación)</span></p>
+              <p><strong>Estado:</strong> <span className="admin-form-hint--invalid">Inactivo (requiere activación)</span></p>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving || !formData.businessName.trim() || !formData.address.trim() || !formData.localityId || !formData.ownerId}
-          >
-            {saving ? 'Creando...' : 'Crear Negocio'}
-          </button>
-        </div>
-      </form>
+          <div className="admin-form-actions">
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="admin-btn admin-btn--soft"
+              disabled={saving}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={saving || !formData.businessName.trim() || !formData.address.trim() || !formData.localityId || !formData.ownerId}
+            >
+              {saving ? 'Creando...' : 'Crear Negocio'}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 };

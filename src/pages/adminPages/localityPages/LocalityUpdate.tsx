@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router";
-import '../../../static/css/users/userUpdate.css';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { localityService } from '../../../services';
 import type { Locality } from '../../../types/localityType';
+import '../../../static/css/adminUi.css';
 
 const LocalityUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [locality, setLocality] = useState<Locality | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -57,7 +60,7 @@ const LocalityUpdate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -72,7 +75,7 @@ const LocalityUpdate = () => {
 
       showNotification('Localidad actualizada con éxito', 'success');
       navigate(`/admin/localities/getOne/${id}`);
-      
+
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Error al actualizar localidad';
       setError(errorMessage);
@@ -86,129 +89,110 @@ const LocalityUpdate = () => {
     navigate(`/admin/localities/getOne/${id}`);
   };
 
-  if (loading) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Localidad</h2>
-        <div className="loading-message">
-          <p>Cargando datos de la localidad...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error && !locality) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Localidad</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button onClick={() => navigate('/admin/localities/getAll')} className="cancel-button">
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="update-container">
-      <h2 className="update-title">
-        ✏️ Actualizar Localidad: {locality?.name}
-      </h2>
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
+    <div className="admin-page">
+      <AdminPageHeader
+        title={locality ? `Actualizar Localidad: ${locality.name}` : 'Actualizar Localidad'}
+        subtitle="Modificá los datos de la localidad y guardá los cambios."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Localidades', to: '/admin/localities/getAll' },
+          { label: 'Editar' },
+        ]}
+      />
+
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      {loading ? (
+        <LoadingSkeleton rows={4} label="Cargando localidad" />
+      ) : (
+        <>
+          {locality && (
+            <div className="admin-form-preview">
+              <h3>Información actual</h3>
+              <dl className="admin-info-list">
+                <div className="admin-info-row">
+                  <dt>Nombre:</dt>
+                  <dd>{locality.name}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Código Postal:</dt>
+                  <dd>{locality.postal_code}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Provincia:</dt>
+                  <dd>{locality.province}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="admin-form">
+            <div className="admin-form-grid">
+              <div className="admin-form-group">
+                <label htmlFor="name" className="admin-form-label">Nombre de la Localidad</label>
+                <input
+                  type="text"
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ingrese el nombre de la localidad"
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label htmlFor="postal_code" className="admin-form-label">Código Postal</label>
+                <input
+                  type="number"
+                  id="postal_code"
+                  name="postal_code"
+                  value={formData.postal_code}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ej: 1642"
+                  min="1"
+                />
+              </div>
+
+              <div className="admin-form-group admin-form-group--full">
+                <label htmlFor="province" className="admin-form-label">Provincia</label>
+                <input
+                  type="text"
+                  id="province"
+                  name="province"
+                  value={formData.province}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ingrese la provincia"
+                />
+              </div>
+            </div>
+
+            <div className="admin-form-actions">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="admin-btn admin-btn--soft"
+                disabled={saving}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="admin-btn admin-btn--primary"
+                disabled={saving || !formData.name.trim() || !formData.postal_code.trim() || !formData.province.trim()}
+              >
+                {saving ? 'Actualizando...' : 'Actualizar Localidad'}
+              </button>
+            </div>
+          </form>
+        </>
       )}
-
-      {locality && (
-        <div className="current-user-info">
-          <h3>📊 Información Actual de la Localidad</h3>
-          <div className="info-card">
-            <div className="info-item">
-              <span className="info-label">Nombre:</span>
-              <span className="info-value">{locality.name}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Código Postal:</span>
-              <span className="info-value">{locality.postal_code}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Provincia:</span>
-              <span className="info-value">{locality.province}</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="name">Nombre de la Localidad</label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese el nombre de la localidad"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="postal_code">Código Postal</label>
-            <input
-              type="number"
-              id="postal_code"
-              name="postal_code"
-              value={formData.postal_code}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ej: 1642"
-              min="1"
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group full-width">
-            <label htmlFor="province">Provincia</label>
-            <input
-              type="text"
-              id="province"
-              name="province"
-              value={formData.province}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese la provincia"
-            />
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving || !formData.name.trim() || !formData.postal_code.trim() || !formData.province.trim()}
-          >
-            {saving ? 'Actualizando...' : 'Actualizar Localidad'}
-          </button>
-        </div>
-      </form>
     </div>
   );
 };

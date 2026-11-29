@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link, useOutletContext } from "react-router";
-import "../../../static/css/users/userDetail.css";
-import { userService } from "../../../services";
+import { FaEdit, FaTrash } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
+import { userService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
 import type { User } from "../../../types/userType";
+import "../../../static/css/adminUi.css";
 
 const UserDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -74,34 +78,9 @@ const UserDetail = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle del Usuario</h2>
-        <p className="loading-text">Cargando información del usuario...</p>
-      </div>
-    );
-  }
-
-  if (error || !user) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle del Usuario</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button
-          onClick={() => navigate("/admin/users/getAll")}
-          className="back-button"
-        >
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
   // Función para obtener el nombre de la categoría
   const getCategoryDisplay = () => {
+    if (!user) return "Sin categoría";
     if (user.categoryName) {
       return user.categoryName;
     }
@@ -118,12 +97,12 @@ const UserDetail = () => {
   };
 
   return (
-    <div className="detail-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Usuario"
         message="¿Estás seguro de que quieres eliminar este usuario? Esta acción no se puede deshacer."
-        itemName={`${user.name} ${user.surname || ""}`.trim()}
+        itemName={user ? `${user.name} ${user.surname || ""}`.trim() : undefined}
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Usuario"
@@ -131,77 +110,88 @@ const UserDetail = () => {
         isLoading={deleteModal.isLoading}
       />
 
-      <div className="detail-top-bar">
-        <button
-          onClick={() => navigate("/admin/users/getAll")}
-          className="back-nav-button"
-        >
-          ← Volver a la lista
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Detalle del Usuario"
+        subtitle={user ? `${user.name} ${user.surname || ""}`.trim() : undefined}
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Usuarios', to: '/admin/users/getAll' },
+          { label: 'Detalle' },
+        ]}
+        actions={
+          user ? (
+            <>
+              <Link to={`/admin/users/update/${user.id}`} className="admin-btn admin-btn--primary">
+                <FaEdit /> Editar
+              </Link>
+              <button type="button" onClick={handleDeleteClick} className="admin-btn admin-btn--danger">
+                <FaTrash /> Eliminar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-      <h2 className="detail-title">👤 Detalle del Usuario</h2>
+      {loading ? (
+        <LoadingSkeleton rows={5} label="Cargando usuario" />
+      ) : error || !user ? (
+        <ErrorBanner
+          title="No se pudo cargar el usuario"
+          message={error || "Usuario no encontrado"}
+        />
+      ) : (
+        <div className="admin-detail-card">
+          <div className="admin-detail-grid">
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">ID</span>
+              <span className="admin-detail-value">{user.id || "N/A"}</span>
+            </div>
 
-      <div className="detail-card">
-        <div className="detail-grid">
-          <div className="detail-item">
-            <label>ID:</label>
-            <span>{user.id || "N/A"}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Nombre</span>
+              <span className="admin-detail-value">{user.name || "N/A"}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Nombre:</label>
-            <span>{user.name || "N/A"}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Apellido</span>
+              <span className="admin-detail-value">{user.surname || "N/A"}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Apellido:</label>
-            <span>{user.surname || "N/A"}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Email</span>
+              <span className="admin-detail-value">{user.email || "N/A"}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Email:</label>
-            <span>{user.email || "N/A"}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Teléfono</span>
+              <span className="admin-detail-value">{user.phoneNumber || "No especificado"}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Teléfono:</label>
-            <span>{user.phoneNumber || "No especificado"}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Categoría</span>
+              <span className="admin-badge admin-badge--info">{getCategoryDisplay()}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Categoría:</label>
-            <span className="usertype-badge">{getCategoryDisplay()}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Fecha de Registro</span>
+              <span className="admin-detail-value">
+                {user.createdAt
+                  ? new Date(user.createdAt).toLocaleString()
+                  : "N/A"}
+              </span>
+            </div>
 
-          <div className="detail-item">
-            <label>Fecha de Registro:</label>
-            <span>
-              {user.createdAt
-                ? new Date(user.createdAt).toLocaleString()
-                : "N/A"}
-            </span>
-          </div>
-
-          <div className="detail-item">
-            <label>Última Actualización:</label>
-            <span>
-              {user.updatedAt
-                ? new Date(user.updatedAt).toLocaleString()
-                : "Sin actualizaciones"}
-            </span>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Última Actualización</span>
+              <span className="admin-detail-value">
+                {user.updatedAt
+                  ? new Date(user.updatedAt).toLocaleString()
+                  : "Sin actualizaciones"}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="detail-actions">
-        <Link to={`/admin/users/update/${user.id}`} className="edit-button">
-          ✏️ Editar Usuario
-        </Link>
-        <button onClick={handleDeleteClick} className="delete-button">
-          🗑️ Eliminar Usuario
-        </button>
-      </div>
+      )}
     </div>
   );
 };

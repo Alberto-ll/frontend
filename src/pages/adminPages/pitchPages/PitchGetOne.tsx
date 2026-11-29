@@ -1,10 +1,14 @@
 import type { Pitch } from "../../../types/pitchType";
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate, useOutletContext, useParams, Link } from "react-router";
-import "../../../static/css/categories/categoryDetail.css";
+import { FaEdit, FaStar, FaTrash } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
+import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
 import { errorHandler } from "../../../utils/errorHandler";
 import { pitchService } from "../../../services";
+import "../../../static/css/adminUi.css";
 
 export default function PitchGetOne() {
   const [data, setData] = useState<Pitch | null>(null);
@@ -80,93 +84,66 @@ export default function PitchGetOne() {
     }
   };
 
-  if (id && loading) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle de la Cancha</h2>
-        <p className="loading-text">Cargando información de la cancha...</p>
-      </div>
-    );
-  }
-
-  if (id && error && !data) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">Detalle de la Cancha</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button
-          onClick={() => navigate("/admin/pitches/getAll")}
-          className="back-button"
-        >
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
-  // Vista de búsqueda si no viene ID en la URL y no se ha cargado data
-  if (!id && !data) {
-    return (
-      <div className="detail-container">
-        <h2 className="detail-title">🔍 Buscar Cancha por ID</h2>
-        <form
-          onSubmit={handleSubmit}
-          style={{ maxWidth: "400px", marginTop: "1.5rem" }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <label htmlFor="searchPitchId" style={{ fontWeight: 600 }}>
-              ID de la Cancha:
-            </label>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <input
-                id="searchPitchId"
-                type="number"
-                value={searchId}
-                onChange={(e) => setSearchId(e.target.value)}
-                placeholder="Ingrese ID (ej: 1)"
-                required
-                style={{
-                  flex: 1,
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e1",
-                }}
-              />
-              <button
-                type="submit"
-                className="edit-button"
-                style={{ padding: "8px 16px" }}
-              >
-                Buscar
-              </button>
-            </div>
-          </div>
-        </form>
-        {loading && <p className="loading-text">Buscando cancha...</p>}
-      </div>
-    );
-  }
-
-  if (!data) return null;
-
-  const businessDisplay =
-    typeof data.business === "object" && data.business !== null
+  const businessDisplay = data
+    ? typeof data.business === "object" && data.business !== null
       ? "name" in data.business
         ? (data.business as { name: string }).name
         : `ID: ${data.business.id}`
       : data.business
         ? `ID: ${data.business}`
-        : "N/A";
+        : "N/A"
+    : "N/A";
+
+  // Vista de búsqueda si no viene ID en la URL y no se ha cargado data
+  if (!id && !data) {
+    return (
+      <div className="admin-page">
+        <AdminPageHeader
+          title="Buscar Cancha por ID"
+          subtitle="Ingresá el identificador de la cancha que querés consultar."
+          breadcrumbs={[
+            { label: 'Dashboard', to: '/admin' },
+            { label: 'Canchas', to: '/admin/pitches/getAll' },
+            { label: 'Buscar' },
+          ]}
+        />
+
+        {error && <ErrorBanner message={error} />}
+
+        <form onSubmit={handleSubmit} className="admin-form">
+          <div className="admin-form-grid">
+            <div className="admin-form-group">
+              <label htmlFor="searchPitchId" className="admin-form-label">ID de la Cancha</label>
+              <input
+                id="searchPitchId"
+                type="number"
+                className="admin-input"
+                value={searchId}
+                onChange={(e) => setSearchId(e.target.value)}
+                placeholder="Ingrese ID (ej: 1)"
+                required
+              />
+            </div>
+          </div>
+          <div className="admin-form-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Buscar
+            </button>
+          </div>
+        </form>
+
+        {loading && <LoadingSkeleton rows={3} label="Buscando cancha" />}
+      </div>
+    );
+  }
 
   return (
-    <div className="detail-container">
+    <div className="admin-page">
       <DeleteConfirm
         isOpen={deleteModal.isOpen}
         title="Confirmar Eliminación de Cancha"
         message="¿Estás seguro de que quieres eliminar esta cancha? Esta acción no se puede deshacer."
-        itemName={`Cancha #${data.id}`}
+        itemName={data ? `Cancha #${data.id}` : undefined}
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Cancha"
@@ -174,93 +151,95 @@ export default function PitchGetOne() {
         isLoading={deleteModal.isLoading}
       />
 
-      <div className="detail-top-bar">
-        <button
-          onClick={() => navigate("/admin/pitches/getAll")}
-          className="back-nav-button"
-        >
-          ← Volver a la lista
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Detalle de la Cancha"
+        subtitle={data ? `Cancha #${data.id}` : undefined}
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Canchas', to: '/admin/pitches/getAll' },
+          { label: 'Detalle' },
+        ]}
+        actions={
+          data ? (
+            <>
+              <Link to={`/admin/pitches/update/${data.id}`} className="admin-btn admin-btn--primary">
+                <FaEdit /> Editar
+              </Link>
+              <button type="button" onClick={handleDeleteClick} className="admin-btn admin-btn--danger">
+                <FaTrash /> Eliminar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-      <h2 className="detail-title">⚽ Detalle de la Cancha</h2>
+      {loading ? (
+        <LoadingSkeleton rows={5} label="Cargando cancha" />
+      ) : error || !data ? (
+        <ErrorBanner
+          title="No se pudo cargar la cancha"
+          message={error || "Cancha no encontrada"}
+        />
+      ) : (
+        <div className="admin-detail-card">
+          <div className="admin-detail-grid">
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">ID</span>
+              <span className="admin-detail-value">#{data.id}</span>
+            </div>
 
-      <div className="detail-card">
-        <div className="detail-grid">
-          <div className="detail-item">
-            <label>ID:</label>
-            <span>#{data.id}</span>
-          </div>
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Negocio</span>
+              <span className="admin-badge admin-badge--info">{businessDisplay}</span>
+            </div>
 
-          <div className="detail-item">
-            <label>Negocio:</label>
-            <span className="locality-badge">{businessDisplay}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Rating:</label>
-            <div className="business-rating">
-              <span className="rating-text">
-                {"⭐️".repeat(Math.floor(data.rating || 0))} ({data.rating ?? 0})
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Rating</span>
+              <span className="admin-rating" title={`${data.rating ?? 0} de 5`}>
+                {Array.from({ length: Math.floor(data.rating || 0) }, (_, index) => (
+                  <FaStar key={index} aria-hidden="true" />
+                ))}
+                <span className="admin-rating__value">({data.rating ?? 0})</span>
               </span>
             </div>
-          </div>
 
-          <div className="detail-item">
-            <label>Precio:</label>
-            <span
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: "bold",
-                color: "#38bdf8",
-              }}
-            >
-              ${data.price?.toLocaleString?.() ?? data.price}
-            </span>
-          </div>
-
-          <div className="detail-item">
-            <label>Tamaño:</label>
-            <span>{data.size || "N/A"}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Tipo de Suelo:</label>
-            <span>{data.groundType || "N/A"}</span>
-          </div>
-
-          <div className="detail-item">
-            <label>Techo:</label>
-            <div>
-              <span
-                className={`status-badge ${data.roof ? "status-active" : "status-inactive"}`}
-              >
-                {data.roof ? "✅ Techado" : "❌ Sin techo"}
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Precio</span>
+              <span className="admin-detail-value">
+                ${data.price?.toLocaleString?.() ?? data.price}
               </span>
             </div>
-          </div>
 
-          {data.imageUrl && (
-            <div className="detail-item" style={{ gridColumn: "1 / -1" }}>
-              <label>Imagen:</label>
-              <img
-                src={data.imageUrl}
-                alt={`Cancha ${data.id}`}
-                className="detail-entity-image"
-              />
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Tamaño</span>
+              <span className="admin-detail-value">{data.size || "N/A"}</span>
             </div>
-          )}
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Tipo de Suelo</span>
+              <span className="admin-detail-value">{data.groundType || "N/A"}</span>
+            </div>
+
+            <div className="admin-detail-row">
+              <span className="admin-detail-label">Techo</span>
+              <span className={`admin-badge ${data.roof ? "admin-badge--success" : "admin-badge--neutral"}`}>
+                {data.roof ? "Techado" : "Sin techo"}
+              </span>
+            </div>
+
+            {data.imageUrl && (
+              <div className="admin-detail-row admin-detail-row--full">
+                <span className="admin-detail-label">Imagen</span>
+                <img
+                  src={data.imageUrl}
+                  alt={`Cancha ${data.id}`}
+                  className="admin-detail-image"
+                />
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-
-      <div className="detail-actions">
-        <Link to={`/admin/pitches/update/${data.id}`} className="edit-button">
-          ✏️ Editar Cancha
-        </Link>
-        <button onClick={handleDeleteClick} className="delete-button">
-          🗑️ Eliminar Cancha
-        </button>
-      </div>
+      )}
     </div>
   );
 }

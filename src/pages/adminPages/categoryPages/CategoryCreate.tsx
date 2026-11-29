@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
+import { FaCheck, FaExclamationTriangle } from "react-icons/fa";
+import AdminPageHeader from "../../../components/admin/AdminPageHeader";
+import ErrorBanner from "../../../components/admin/ErrorBanner";
 import { categoryService } from '../../../services';
+import '../../../static/css/adminUi.css';
 
 const CategoryCreate = () => {
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +29,7 @@ const CategoryCreate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -33,7 +37,7 @@ const CategoryCreate = () => {
       if (!formData.description.trim()) {
         throw new Error('La descripción es obligatoria');
       }
-      
+
       if (!formData.usertype.trim()) {
         throw new Error('El tipo de usuario es obligatorio');
       }
@@ -47,7 +51,7 @@ const CategoryCreate = () => {
 
       showNotification('Categoría creada con éxito', 'success');
       navigate('/admin/categories/getAll');
-      
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear categoría');
     } finally {
@@ -60,19 +64,23 @@ const CategoryCreate = () => {
   };
 
   return (
-    <div className="update-container">
-      <h2 className="update-title">Crear Nueva Categoría</h2>
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
-      )}
+    <div className="admin-page">
+      <AdminPageHeader
+        title="Crear Nueva Categoría"
+        subtitle="Definí una descripción y el tipo de usuario asociado."
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Categorías', to: '/admin/categories/getAll' },
+          { label: 'Crear' },
+        ]}
+      />
 
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="description">Descripción de la Categoría</label>
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
+
+      <form onSubmit={handleSubmit} className="admin-form">
+        <div className="admin-form-grid">
+          <div className="admin-form-group">
+            <label htmlFor="description" className="admin-form-label">Descripción de la Categoría</label>
             <input
               type="text"
               id="description"
@@ -80,31 +88,29 @@ const CategoryCreate = () => {
               value={formData.description}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-input"
               placeholder="Ej: Categoría de administrador del sistema"
               maxLength={150}
             />
-            <small className="form-help">
+            <small className="admin-form-help">
               {formData.description.length > 0 ? (
                 formData.description.length >= 5 ? (
-                  <span className="input-valid">
-                    ✓ Descripción válida ({formData.description.length} caracteres)
+                  <span className="admin-form-hint--valid">
+                    <FaCheck aria-hidden="true" /> Descripción válida ({formData.description.length} caracteres)
                   </span>
                 ) : (
-                  <span className="input-invalid">
-                    ⚠ Faltan {5 - formData.description.length} caracteres más
+                  <span className="admin-form-hint--invalid">
+                    <FaExclamationTriangle aria-hidden="true" /> Faltan {5 - formData.description.length} caracteres más
                   </span>
                 )
               ) : (
-                <span className="input-help">
-                  Ingrese al menos 5 caracteres para la descripción
-                </span>
+                <span>Ingrese al menos 5 caracteres para la descripción</span>
               )}
             </small>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="usertype">Tipo de Usuario</label>
+          <div className="admin-form-group">
+            <label htmlFor="usertype" className="admin-form-label">Tipo de Usuario</label>
             <input
               type="text"
               id="usertype"
@@ -112,25 +118,23 @@ const CategoryCreate = () => {
               value={formData.usertype}
               onChange={handleInputChange}
               required
-              className="form-input"
+              className="admin-input"
               placeholder="Ej: admin, cliente, moderador, invitado"
               maxLength={50}
             />
-            <small className="form-help">
+            <small className="admin-form-help">
               {formData.usertype.length > 0 ? (
                 formData.usertype.length >= 2 ? (
-                  <span className="input-valid">
-                    ✓ Tipo de usuario: "{formData.usertype}"
+                  <span className="admin-form-hint--valid">
+                    <FaCheck aria-hidden="true" /> Tipo de usuario: "{formData.usertype}"
                   </span>
                 ) : (
-                  <span className="input-invalid">
-                    ⚠ Faltan {2 - formData.usertype.length} caracteres más
+                  <span className="admin-form-hint--invalid">
+                    <FaExclamationTriangle aria-hidden="true" /> Faltan {2 - formData.usertype.length} caracteres más
                   </span>
                 )
               ) : (
-                <span className="input-help">
-                  Ingrese el nombre del tipo de usuario (mínimo 2 caracteres)
-                </span>
+                <span>Ingrese el nombre del tipo de usuario (mínimo 2 caracteres)</span>
               )}
             </small>
           </div>
@@ -138,27 +142,25 @@ const CategoryCreate = () => {
 
         {/* Previsualización de la categoría */}
         {formData.description.trim() && formData.usertype.trim() && (
-          <div className="form-preview">
-            <h3>Vista previa de la categoría:</h3>
-            <div className="preview-card">
-              <p><strong>Descripción:</strong> {formData.description}</p>
-              <p><strong>Tipo de Usuario:</strong> {formData.usertype}</p>
-            </div>
+          <div className="admin-form-preview">
+            <h3>Vista previa de la categoría</h3>
+            <p><strong>Descripción:</strong> {formData.description}</p>
+            <p><strong>Tipo de Usuario:</strong> {formData.usertype}</p>
           </div>
         )}
 
-        <div className="form-actions">
+        <div className="admin-form-actions">
           <button
             type="button"
             onClick={handleCancel}
-            className="cancel-button"
+            className="admin-btn admin-btn--soft"
             disabled={saving}
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="save-button"
+            className="admin-btn admin-btn--primary"
             disabled={saving || !formData.description.trim() || !formData.usertype.trim()}
           >
             {saving ? 'Creando...' : 'Crear Categoría'}

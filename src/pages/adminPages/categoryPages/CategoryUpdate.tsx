@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router";
-import '../../../static/css/categories/categoryUpdate.css';
+import { FaCheck } from "react-icons/fa";
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { categoryService } from '../../../services';
 import type { Category } from '../../../types/categoryType';
+import '../../../static/css/adminUi.css';
 
 const CategoryUpdate = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  
+
   const [category, setCategory] = useState<Category | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,7 +33,7 @@ const CategoryUpdate = () => {
 
         const responseData = await categoryService.getOne(id!);
         const category = responseData as unknown as Category;
-        
+
         setCategory(category);
 
         setFormData({
@@ -59,7 +63,7 @@ const CategoryUpdate = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
+
     try {
       setSaving(true);
       setError(null);
@@ -73,7 +77,7 @@ const CategoryUpdate = () => {
 
       showNotification('Categoría actualizada con éxito', 'success');
       navigate(`/admin/categories/detail/${id}`);
-      
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al actualizar categoría');
     } finally {
@@ -85,146 +89,104 @@ const CategoryUpdate = () => {
     navigate(`/admin/categories/detail/${id}`);
   };
 
-  if (loading) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Categoría</h2>
-        <div className="loading-message">
-          <p>Cargando datos de la categoría...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error && !category) {
-    return (
-      <div className="update-container">
-        <h2 className="update-title">Actualizar Categoría</h2>
-        <div className="error-message">
-          <p>❌ Error: {error}</p>
-        </div>
-        <button onClick={() => navigate('/admin/categories/getAll')} className="cancel-button">
-          Volver a la lista
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="update-container">
-      <h2 className="update-title">
-        ✏️ Actualizar Categoría: {category?.description}
-      </h2>
-      
-      {/* Mostrar información actual */}
-      {category && (
-        <div className="category-subtitle">
-          <span className="current-category-subtitle">
-            📋 Tipo actual: <strong>{category.usertype}</strong>
-          </span>
-        </div>
-      )}
-      
-      {error && (
-        <div className="error-message">
-          <p>{error}</p>
-        </div>
-      )}
+    <div className="admin-page">
+      <AdminPageHeader
+        title={category ? `Actualizar Categoría: ${category.description}` : 'Actualizar Categoría'}
+        subtitle={category ? `Tipo actual: ${category.usertype}` : undefined}
+        breadcrumbs={[
+          { label: 'Dashboard', to: '/admin' },
+          { label: 'Categorías', to: '/admin/categories/getAll' },
+          { label: 'Editar' },
+        ]}
+      />
 
-      {/* Información actual de la categoría */}
-      {category && (
-        <div className="current-category-info">
-          <h3>📊 Información Actual de la Categoría</h3>
-          <div className="info-card">
-            <div className="info-item">
-              <span className="info-label">ID:</span>
-              <span className="info-value">#{category.id}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Descripción:</span>
-              <span className="info-value">{category.description}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Tipo de Usuario:</span>
-              <span className="info-value category-highlight">
-                {category.usertype}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+      {error && <ErrorBanner title="No se pudo completar la operación" message={error} />}
 
-      <form onSubmit={handleSubmit} className="update-form">
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="description">Descripción</label>
-            <input
-              type="text"
-              id="description"
-              name="description"
-              value={formData.description}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ingrese la descripción de la categoría"
-            />
-          </div>
-        </div>
+      {loading ? (
+        <LoadingSkeleton rows={3} label="Cargando categoría" />
+      ) : (
+        <>
+          {category && (
+            <div className="admin-form-preview">
+              <h3>Información actual</h3>
+              <dl className="admin-info-list">
+                <div className="admin-info-row">
+                  <dt>ID:</dt>
+                  <dd>#{category.id}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Descripción:</dt>
+                  <dd>{category.description}</dd>
+                </div>
+                <div className="admin-info-row">
+                  <dt>Tipo de usuario:</dt>
+                  <dd>{category.usertype}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
 
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="usertype">Tipo de Usuario</label>
-            
-            {/* Mostrar tipo actual si existe */}
-            {category?.usertype && (
-              <div className="current-category">
-                <span>📋 Tipo actual: <strong>{category.usertype}</strong></span>
+          <form onSubmit={handleSubmit} className="admin-form">
+            <div className="admin-form-grid">
+              <div className="admin-form-group admin-form-group--full">
+                <label htmlFor="description" className="admin-form-label">Descripción</label>
+                <input
+                  type="text"
+                  id="description"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ingrese la descripción de la categoría"
+                />
               </div>
-            )}
-            
-            <input
-              type="text"
-              id="usertype"
-              name="usertype"
-              value={formData.usertype}
-              onChange={handleInputChange}
-              required
-              className="form-input"
-              placeholder="Ej: admin, user, manager, employee, etc."
-            />
-            
-            <small className="form-help">
-              {formData.usertype ? (
-                <span className="input-valid">
-                  ✓ Tipo ingresado: <strong>{formData.usertype}</strong>
-                </span>
-              ) : (
-                <span className="input-help">
-                  Ingrese el tipo de usuario para esta categoría (texto libre)
-                </span>
-              )}
-            </small>
-          </div>
-        </div>
 
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="cancel-button"
-            disabled={saving}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="save-button"
-            disabled={saving || !formData.description.trim() || !formData.usertype.trim()}
-          >
-            {saving ? 'Actualizando...' : 'Actualizar Categoría'}
-          </button>
-        </div>
-      </form>
+              <div className="admin-form-group admin-form-group--full">
+                <label htmlFor="usertype" className="admin-form-label">Tipo de Usuario</label>
+                <input
+                  type="text"
+                  id="usertype"
+                  name="usertype"
+                  value={formData.usertype}
+                  onChange={handleInputChange}
+                  required
+                  className="admin-input"
+                  placeholder="Ej: admin, user, manager, employee, etc."
+                />
+                <small className="admin-form-help">
+                  {formData.usertype ? (
+                    <span className="admin-form-hint--valid">
+                      <FaCheck aria-hidden="true" /> Tipo ingresado: <strong>{formData.usertype}</strong>
+                    </span>
+                  ) : (
+                    <span>Ingrese el tipo de usuario para esta categoría (texto libre)</span>
+                  )}
+                </small>
+              </div>
+            </div>
+
+            <div className="admin-form-actions">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="admin-btn admin-btn--soft"
+                disabled={saving}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="admin-btn admin-btn--primary"
+                disabled={saving || !formData.description.trim() || !formData.usertype.trim()}
+              >
+                {saving ? 'Actualizando...' : 'Actualizar Categoría'}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
     </div>
   );
 };

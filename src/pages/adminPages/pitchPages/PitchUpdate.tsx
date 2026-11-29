@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Pitch } from '../../../types/pitchType';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
+import { FaStar } from 'react-icons/fa';
+import AdminPageHeader from '../../../components/admin/AdminPageHeader';
+import ErrorBanner from '../../../components/admin/ErrorBanner';
+import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { errorHandler } from '../../../utils/errorHandler';
 import { pitchService } from '../../../services';
-import '../../../static/css/crudTable.css';
+import '../../../static/css/adminUi.css';
 
-export default function PitchUpdate(){
+const StarList = ({ rating }: { rating?: number }) => (
+    <span className="admin-rating" title={`${rating ?? 0} de 5`}>
+        {Array.from({ length: Math.max(0, Math.floor(rating || 0)) }, (_, index) => (
+            <FaStar key={index} aria-hidden="true" />
+        ))}
+        <span className="admin-rating__value">({rating ?? 0})</span>
+    </span>
+);
+
+export default function PitchUpdate() {
     const [data, setData] = useState<Pitch | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
     const [currentPitch, setCurrentPitch] = useState<Pitch | null>(null);
@@ -20,7 +33,7 @@ export default function PitchUpdate(){
     });
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const { id: routeId } = useParams<{ id?: string }>();
-    
+
     const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
     const showNotificationRef = useRef(showNotification);
     showNotificationRef.current = showNotification;
@@ -70,11 +83,11 @@ export default function PitchUpdate(){
     }, [routeId, loadPitchById]);
 
     const update = async (pitch: Partial<Pitch> & { id: number }, selectedImage?: File | null) => {
-        try{
+        try {
             setLoading(true)
-            
+
             const payload = new FormData();
-            
+
             if (pitch.rating !== undefined && pitch.rating > 0) {
                 payload.append('rating', String(pitch.rating));
             }
@@ -98,9 +111,9 @@ export default function PitchUpdate(){
             setData(json)
             showNotification('Cancha actualizada con éxito!', 'success')
             navigate('/admin/pitchs/getAll')
-        }catch(error){
-            showNotification(errorHandler(error),'error');
-        }finally{
+        } catch (error) {
+            showNotification(errorHandler(error), 'error');
+        } finally {
             setLoading(false)
         }
     }
@@ -169,249 +182,261 @@ export default function PitchUpdate(){
     };
 
     return (
-        <div className='crud-form-container' style={{ maxWidth: '1200px', width: '100%' }}>
-            <h2 className='crud-form-title'>Actualizar cancha</h2>
+        <div className="admin-page">
+            <AdminPageHeader
+                title={currentPitch ? `Actualizar Cancha #${currentPitch.id}` : 'Actualizar Cancha'}
+                subtitle="Modificá los datos, la imagen y las características de la cancha."
+                breadcrumbs={[
+                    { label: 'Dashboard', to: '/admin' },
+                    { label: 'Canchas', to: '/admin/pitches/getAll' },
+                    { label: 'Editar' },
+                ]}
+            />
 
             {!routeId && (
-                <div className='crud-form-item' style={{ marginBottom: '1rem' }}>
-                    <label>ID de cancha para cargar</label>
-                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                        <input
-                            type="number"
-                            value={formData.id}
-                            onChange={(event) => setFormData((prev) => ({ ...prev, id: event.target.value }))}
-                            min="1"
-                            placeholder="Ingrese el ID de la cancha"
-                            style={{ flex: 1 }}
-                        />
-                        <button type="button" className="primary" onClick={handleLoadById} disabled={loading}>
-                            Cargar cancha
-                        </button>
+                <div className="admin-form">
+                    <div className="admin-form-group">
+                        <label htmlFor="pitchId" className="admin-form-label">ID de cancha para cargar</label>
+                        <div className="admin-form-inline">
+                            <input
+                                id="pitchId"
+                                type="number"
+                                value={formData.id}
+                                onChange={(event) => setFormData((prev) => ({ ...prev, id: event.target.value }))}
+                                min="1"
+                                placeholder="Ingrese el ID de la cancha"
+                                className="admin-input"
+                            />
+                            <button type="button" className="admin-btn admin-btn--primary" onClick={handleLoadById} disabled={loading}>
+                                Cargar cancha
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
 
             {routeId && loading && !currentPitch && (
-                <div className="loading-message" style={{ marginBottom: '1rem' }}>
-                    <p>Cargando datos de la cancha...</p>
-                </div>
+                <LoadingSkeleton rows={3} label="Cargando cancha" />
             )}
 
             {error && !currentPitch && (
-                <div className="error-message" style={{ marginBottom: '1rem' }}>
-                    <p>{error}</p>
-                </div>
+                <ErrorBanner message={error} />
             )}
 
             {currentPitch && (
-                <div className="success-result" style={{ marginBottom: '1.5rem' }}>
-                    <h3>📋 Datos actuales</h3>
-                    <div style={{ width: '100%' }}>
-                        <table className='crudTable' style={{ width: '100%', tableLayout: 'fixed' }}>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Business</th>
-                                    <th>Rating</th>
-                                    <th>Precio</th>
-                                    <th>Tamaño</th>
-                                    <th>Tipo de suelo</th>
-                                    <th>Techo</th>
-                                    <th>Imagen</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>{currentPitch.id}</td>
-                                    <td>{typeof currentPitch.business === 'object' ? currentPitch.business?.id : currentPitch.business ?? '-'}</td>
-                                    <td>{('⭐️').repeat(Math.floor(currentPitch.rating))} ({currentPitch.rating})</td>
-                                    <td>${currentPitch.price?.toLocaleString?.() ?? currentPitch.price}</td>
-                                    <td style={{ wordBreak: 'break-word' }}>
-                                        {currentPitch.size === '5v5' && '5v5 (20x40m)'}
-                                        {currentPitch.size === '7v7' && '7v7 (40x60m)'}
-                                        {currentPitch.size === '11v11' && '11v11 (90x120m)'}
-                                        {!['5v5', '7v7', '11v11'].includes(currentPitch.size) && currentPitch.size}
-                                    </td>
-                                    <td style={{ wordBreak: 'break-word' }}>{currentPitch.groundType}</td>
-                                    <td>{currentPitch.roof ? '✅ Con techo' : '❌ Sin techo'}</td>
-                                    <td>
-                                        {currentPitch.imageUrl ? (
-                                            <img
-                                                src={currentPitch.imageUrl}
-                                                alt={`Cancha ${currentPitch.id}`}
-                                                style={{ width: '50px', height: '34px', objectFit: 'cover' }}
-                                            />
-                                        ) : (
-                                            'Sin imagen'
-                                        )}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <div className="admin-table-wrapper">
+                    <table className="admin-data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">ID</th>
+                                <th scope="col">Business</th>
+                                <th scope="col">Rating</th>
+                                <th scope="col">Precio</th>
+                                <th scope="col">Tamaño</th>
+                                <th scope="col">Suelo</th>
+                                <th scope="col">Techo</th>
+                                <th scope="col">Imagen</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>{currentPitch.id}</td>
+                                <td>{typeof currentPitch.business === 'object' ? currentPitch.business?.id : currentPitch.business ?? '-'}</td>
+                                <td><StarList rating={currentPitch.rating} /></td>
+                                <td>${currentPitch.price?.toLocaleString?.() ?? currentPitch.price}</td>
+                                <td>
+                                    {currentPitch.size === '5v5' && '5v5 (20x40m)'}
+                                    {currentPitch.size === '7v7' && '7v7 (40x60m)'}
+                                    {currentPitch.size === '11v11' && '11v11 (90x120m)'}
+                                    {!['5v5', '7v7', '11v11'].includes(currentPitch.size) && currentPitch.size}
+                                </td>
+                                <td>{currentPitch.groundType}</td>
+                                <td>{currentPitch.roof ? 'Con techo' : 'Sin techo'}</td>
+                                <td>
+                                    {currentPitch.imageUrl ? (
+                                        <img
+                                            src={currentPitch.imageUrl}
+                                            alt={`Cancha ${currentPitch.id}`}
+                                            className="admin-thumb"
+                                        />
+                                    ) : (
+                                        'Sin imagen'
+                                    )}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className='crud-form'>
+            <form onSubmit={handleSubmit} className="admin-form">
                 <input type="hidden" name="id" value={formData.id} />
 
                 {currentPitch && (
-                    <div className="loading-message" style={{ marginBottom: '1rem' }}>
-                        <p>Editando cancha ID {currentPitch.id}</p>
-                    </div>
+                    <p className="admin-form-help">Editando cancha ID {currentPitch.id}</p>
                 )}
-                
-                <div className='crud-form-item'>
-                    <label>Rating (1-5)</label>
-                    <input 
-                        type="number" 
-                        min="1" 
-                        max="5" 
-                        step="0.1"
-                        placeholder="Opcional - Rating de 1 a 5"
-                        value={formData.rating}
-                        onChange={(event) => setFormData((prev) => ({ ...prev, rating: event.target.value }))}
-                    />
-                </div>
-                
-                <div className='crud-form-item'>
-                    <label>Precio ($)</label>
-                    <input 
-                        type="number" 
-                        min="0" 
-                        step="0.01"
-                        placeholder="Opcional - Precio por hora"
-                        value={formData.price}
-                        onChange={(event) => setFormData((prev) => ({ ...prev, price: event.target.value }))}
-                    />
-                </div>
-                
-                <div className='crud-form-item'>
-                    <label>Tamaño</label>
-                    <select
-                        value={formData.size}
-                        onChange={(event) => setFormData((prev) => ({ ...prev, size: event.target.value }))}
-                    >
-                        <option value="">Seleccionar tamaño (opcional)</option>
-                        {/* Tamaños específicos para fútbol */}
-                        <option value="5v5">5v5 (Fútbol 5) - 20x40m</option>
-                        <option value="7v7">7v7 (Fútbol 7) - 40x60m</option>
-                        <option value="11v11">11v11 (Fútbol 11) - 90x120m</option>
-                    </select>
-                    <small className="form-help">
-                        🏃 5v5: 20x40m | 7v7: 40x60m | 11v11: 90x120m
-                    </small>
-                </div>
-                
-                <div className='crud-form-item'>
-                    <label>Tipo de suelo</label>
-                    <select
-                        value={formData.groundType}
-                        onChange={(event) => setFormData((prev) => ({ ...prev, groundType: event.target.value }))}
-                    >
-                        <option value="">Seleccionar tipo (opcional)</option>
-                        <option value="césped natural">Césped natural</option>
-                        <option value="césped sintético">Césped sintético</option>
-                        <option value="cemento">Cemento</option>
-                        <option value="arcilla">Arcilla</option>
-                    </select>
-                </div>
-                
-                <div className='crud-form-item'>
-                    <label>
+
+                <div className="admin-form-grid">
+                    <div className="admin-form-group">
+                        <label htmlFor="rating" className="admin-form-label">Rating (1-5)</label>
                         <input
-                            type="checkbox"
-                            checked={formData.roof}
-                            onChange={(event) => setFormData((prev) => ({ ...prev, roof: event.target.checked }))}
+                            id="rating"
+                            type="number"
+                            min="1"
+                            max="5"
+                            step="0.1"
+                            placeholder="Opcional - Rating de 1 a 5"
+                            value={formData.rating}
+                            onChange={(event) => setFormData((prev) => ({ ...prev, rating: event.target.value }))}
+                            className="admin-input"
                         />
-                        Tiene techo
-                    </label>
-                </div>
+                    </div>
 
-                <div className='crud-form-item'>
-                    <label>Imagen de la cancha</label>
-                    <input
-                        type="file"
-                        name="image"
-                        accept="image/*"
-                        onChange={(e) => {
-                            const file = e.target.files?.[0] ?? null;
-                            if (!file) {
-                                setImagePreview(currentPitch?.imageUrl ?? null);
-                                return;
-                            }
+                    <div className="admin-form-group">
+                        <label htmlFor="price" className="admin-form-label">Precio ($)</label>
+                        <input
+                            id="price"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="Opcional - Precio por hora"
+                            value={formData.price}
+                            onChange={(event) => setFormData((prev) => ({ ...prev, price: event.target.value }))}
+                            className="admin-input"
+                        />
+                    </div>
 
-                            if (!file.type.startsWith('image/')) {
-                                showNotification('Por favor, selecciona un archivo de imagen válido', 'error');
-                                return;
-                            }
+                    <div className="admin-form-group">
+                        <label htmlFor="size" className="admin-form-label">Tamaño</label>
+                        <select
+                            id="size"
+                            value={formData.size}
+                            onChange={(event) => setFormData((prev) => ({ ...prev, size: event.target.value }))}
+                            className="admin-select"
+                        >
+                            <option value="">Seleccionar tamaño (opcional)</option>
+                            {/* Tamaños específicos para fútbol */}
+                            <option value="5v5">5v5 (Fútbol 5) - 20x40m</option>
+                            <option value="7v7">7v7 (Fútbol 7) - 40x60m</option>
+                            <option value="11v11">11v11 (Fútbol 11) - 90x120m</option>
+                        </select>
+                        <small className="admin-form-help">
+                            5v5: 20x40m | 7v7: 40x60m | 11v11: 90x120m
+                        </small>
+                    </div>
 
-                            const reader = new FileReader();
-                            reader.onload = (event) => {
-                                setImagePreview(event.target?.result as string);
-                            };
-                            reader.readAsDataURL(file);
-                        }}
-                    />
-                    <small>Formatos aceptados: JPG, PNG, WEBP. Máximo 5MB</small>
+                    <div className="admin-form-group">
+                        <label htmlFor="groundType" className="admin-form-label">Tipo de suelo</label>
+                        <select
+                            id="groundType"
+                            value={formData.groundType}
+                            onChange={(event) => setFormData((prev) => ({ ...prev, groundType: event.target.value }))}
+                            className="admin-select"
+                        >
+                            <option value="">Seleccionar tipo (opcional)</option>
+                            <option value="césped natural">Césped natural</option>
+                            <option value="césped sintético">Césped sintético</option>
+                            <option value="cemento">Cemento</option>
+                            <option value="arcilla">Arcilla</option>
+                        </select>
+                    </div>
 
-                    {imagePreview || currentPitch?.imageUrl ? (
-                        <div className="image-preview-container" style={{ marginTop: '1rem' }}>
-                            <p>Vista previa:</p>
-                            <div className="image-preview">
-                                <img
-                                    src={imagePreview ?? currentPitch?.imageUrl}
-                                    alt="Vista previa de la cancha"
-                                    style={{ width: '160px', height: '100px', objectFit: 'cover' }}
-                                />
+                    <div className="admin-form-group">
+                        <span className="admin-form-label">Techado</span>
+                        <label className="admin-checkbox">
+                            <input
+                                type="checkbox"
+                                checked={formData.roof}
+                                onChange={(event) => setFormData((prev) => ({ ...prev, roof: event.target.checked }))}
+                            />
+                            <span>Tiene techo</span>
+                        </label>
+                    </div>
+
+                    <div className="admin-form-group admin-form-group--full">
+                        <label htmlFor="image" className="admin-form-label">Imagen de la cancha</label>
+                        <input
+                            id="image"
+                            type="file"
+                            name="image"
+                            accept="image/*"
+                            className="admin-input"
+                            onChange={(e) => {
+                                const file = e.target.files?.[0] ?? null;
+                                if (!file) {
+                                    setImagePreview(currentPitch?.imageUrl ?? null);
+                                    return;
+                                }
+
+                                if (!file.type.startsWith('image/')) {
+                                    showNotification('Por favor, selecciona un archivo de imagen válido', 'error');
+                                    return;
+                                }
+
+                                const reader = new FileReader();
+                                reader.onload = (event) => {
+                                    setImagePreview(event.target?.result as string);
+                                };
+                                reader.readAsDataURL(file);
+                            }}
+                        />
+                        <small className="admin-form-help">Formatos aceptados: JPG, PNG, WEBP. Máximo 5MB</small>
+
+                        {imagePreview || currentPitch?.imageUrl ? (
+                            <div className="admin-image-preview">
+                                <p className="admin-form-help">Vista previa</p>
+                                <div className="admin-image-preview__frame">
+                                    <img
+                                        src={imagePreview ?? currentPitch?.imageUrl}
+                                        alt="Vista previa de la cancha"
+                                    />
+                                </div>
                             </div>
-                        </div>
-                    ) : null}
+                        ) : null}
+                    </div>
                 </div>
-                
-                <div className='crud-form-actions'>
-                    <button type="submit" className='primary' disabled={loading}>
+
+                <div className="admin-form-actions">
+                    <button type="submit" className="admin-btn admin-btn--primary" disabled={loading}>
                         {loading ? 'Actualizando...' : 'Actualizar'}
                     </button>
                 </div>
             </form>
-            
+
             {loading && (
-                <div className="loading-message">
-                    <p>⏳ Actualizando cancha...</p>
-                </div>
+                <p className="admin-loading">Actualizando cancha...</p>
             )}
-            
+
             {data && (
-                <div className="success-result">
-                    <h3>✅ Cancha actualizada exitosamente</h3>
-                    <div style={{ width: '100%' }}>
-                        <table className='crudTable' style={{ width: '100%', tableLayout: 'fixed' }}>
+                <div>
+                    <h2 className="admin-section-title">Cancha actualizada exitosamente</h2>
+                    <div className="admin-table-wrapper">
+                        <table className="admin-data-table">
                             <thead>
                                 <tr>
-                                    <th>ID</th>
-                                    <th>ID de negocio asociado</th>
-                                    <th>Rating</th>
-                                    <th>Precio</th>
-                                    <th>Tamaño</th>
-                                    <th>Tipo de suelo</th>
-                                    <th>Techo</th>
+                                    <th scope="col">ID</th>
+                                    <th scope="col">ID de negocio asociado</th>
+                                    <th scope="col">Rating</th>
+                                    <th scope="col">Precio</th>
+                                    <th scope="col">Tamaño</th>
+                                    <th scope="col">Tipo de suelo</th>
+                                    <th scope="col">Techo</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
                                     <td>{data.id}</td>
                                     <td>{typeof data.business === 'object' ? data.business?.id : data.business ?? '-'}</td>
-                                    <td>{('⭐️').repeat(Math.floor(data.rating))} ({data.rating})</td>
+                                    <td><StarList rating={data.rating} /></td>
                                     <td>${data.price.toLocaleString()}</td>
-                                    <td style={{ wordBreak: 'break-word' }}>
+                                    <td>
                                         {data.size === '5v5' && '5v5 (20x40m)'}
                                         {data.size === '7v7' && '7v7 (40x60m)'}
                                         {data.size === '11v11' && '11v11 (90x120m)'}
                                         {!['5v5', '7v7', '11v11'].includes(data.size) && data.size}
                                     </td>
-                                    <td style={{ wordBreak: 'break-word' }}>{data.groundType}</td>
-                                    <td>{data.roof ? '✅ Con techo' : '❌ Sin techo'}</td>
+                                    <td>{data.groundType}</td>
+                                    <td>{data.roof ? 'Con techo' : 'Sin techo'}</td>
                                 </tr>
                             </tbody>
                         </table>
