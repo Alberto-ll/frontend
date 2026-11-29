@@ -35,6 +35,28 @@
   border: 1px solid #475569;
 }
 
+/* Encabezado y estructura usados por CouponUpdate */
+.update-header {
+  margin-bottom: 1.5rem;
+}
+
+.update-subtitle {
+  margin-top: 0.35rem;
+  color: #94a3b8;
+  font-size: 0.95rem;
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.loading-text {
+  padding: 1rem 0;
+  color: #94a3b8;
+}
+
 .form-row {
   display: flex;
   gap: 1rem;

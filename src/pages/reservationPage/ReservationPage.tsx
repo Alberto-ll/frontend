@@ -10,6 +10,50 @@ import { errorHandler } from '../../utils/errorHandler';
 import { parseLocalDate } from '../../utils/date';
 import { resolvePaymentError } from '../../utils/paymentError';
 
+// Verificación del pago de la seña mediante polling contra /check, que
+// reconcilia el pago con MercadoPago y transiciona la reserva a `confirmada`.
+// El polling solo corre después de que el usuario inicia el pago (no al montar),
+// así que 10 s no genera consultas innecesarias y reduce la latencia percibida.
+const PAYMENT_STATUS_POLL_INTERVAL_MS = 10_000;
+// Tiempo que se muestra "Seña realizada" antes de navegar al listado de reservas.
+const PAYMENT_CONFIRMATION_REDIRECT_DELAY_MS = 2_000;
+// Ruta del listado de reservas del usuario. Es el path real registrado en App.tsx
+// (`/myReservations`); `/reservations` no existe en el router.
+const RESERVATIONS_LIST_PATH = '/myReservations';
+
+// Clave de sessionStorage donde se persiste el id de la reserva en hold.
+// sessionStorage (no localStorage): el hold debe sobrevivir a F5 y a reabrir
+// la pestaña, pero no a cerrar el navegador.
+const HOLD_RESERVATION_STORAGE_KEY = 'hold_reservation_id';
+
+const readStoredHoldReservationId = (): number | null => {
+  try {
+    const raw = sessionStorage.getItem(HOLD_RESERVATION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    // sessionStorage puede no estar disponible (modo privado, políticas).
+    return null;
+  }
+};
+
+const writeStoredHoldReservationId = (reservationId: number): void => {
+  try {
+    sessionStorage.setItem(HOLD_RESERVATION_STORAGE_KEY, String(reservationId));
+  } catch {
+    // Sin persistencia: el hold sigue funcionando en memoria.
+  }
+};
+
+const clearStoredHoldReservationId = (): void => {
+  try {
+    sessionStorage.removeItem(HOLD_RESERVATION_STORAGE_KEY);
+  } catch {
+    // Sin persistencia: no hay nada que limpiar.
+  }
+};
+
 interface OccupiedSlot {
   ReservationDate: string;
   ReservationTime: string;
@@ -54,6 +98,8 @@ export default function ReservePitchPageMakeReservation() {
   // Cupones activos del usuario (descuento opcional en la reserva).
   const [selectedCouponId, setSelectedCouponId] = useState<number | null>(null);
   const [userCoupons, setUserCoupons] = useState<UserCoupon[]>([]);
+  // Mientras se resuelve la carga de cupones la UI muestra "Cargando cupones...".
+  const [loadingCoupons, setLoadingCoupons] = useState<boolean>(true);
 
   // Hold de pago: reserva recién creada pendiente del pago de la seña.
   // `expiresAt` proviene de `paymentExpiresAt` (el backend define el hold;
@@ -64,7 +110,14 @@ export default function ReservePitchPageMakeReservation() {
     createdAtMs: number;
     depositAmount: number | null;
     totalAmount: number;
+    // Datos de la reserva usados solo para restaurar el resumen tras un F5.
+    reservationDate?: string;
+    reservationTime?: string;
   } | null>(null);
+  // `true` mientras se rehidrata un hold desde sessionStorage (post F5).
+  const [restoringHold, setRestoringHold] = useState<boolean>(
+    () => readStoredHoldReservationId() !== null
+  );
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [paying, setPaying] = useState<boolean>(false);
   const [holdError, setHoldError] = useState<string | null>(null);
@@ -73,6 +126,19 @@ export default function ReservePitchPageMakeReservation() {
   // (los navegadores bloquean `window.open` diferido).
   const [prepaymentUrl, setPrepaymentUrl] = useState<string | null>(null);
   const [preparingPayment, setPreparingPayment] = useState<boolean>(false);
+
+  // Estado de la verificación del pago por polling.
+  // `verifyingPayment` muestra el aviso "Verificando pago…" mientras la reserva
+  // sigue en `pendiente_pago`; `paymentStatusMessage` explica el cierre del hold
+  // sin pago (expiración, rechazo o cancelación).
+  const [verifyingPayment, setVerifyingPayment] = useState<boolean>(false);
+  const [paymentStatusMessage, setPaymentStatusMessage] = useState<string | null>(null);
+  // El polling de /check solo arranca cuando el usuario hace clic en "Pagar seña".
+  // No se persiste a propósito: tras un F5 no reanudamos consultas a MercadoPago
+  // porque no sabemos si el usuario llegó a pagar.
+  const [paymentStarted, setPaymentStarted] = useState<boolean>(false);
+  // `true` entre la detección de `confirmada` y la navegación a Mis reservas.
+  const [paymentConfirmed, setPaymentConfirmed] = useState<boolean>(false);
 
   const getScheduleForDate = useCallback((schedule: ScheduleItem[] | undefined, dateStr: string): { open: string; close: string } | null => {
     if (!schedule || schedule.length !== 7 || !dateStr) return null;
@@ -226,6 +292,7 @@ export default function ReservePitchPageMakeReservation() {
   useEffect(() => {
     if (userId === null) {
       setUserCoupons([]);
+      setLoadingCoupons(false);
       return;
     }
 
@@ -235,10 +302,15 @@ export default function ReservePitchPageMakeReservation() {
       .then((coupons) => {
         if (!cancelled) {
           setUserCoupons(coupons.filter((uc) => uc.status === 'active'));
+          setLoadingCoupons(false);
         }
       })
       .catch((err) => {
-        if (!cancelled) console.error('Error loading coupons:', err);
+        if (!cancelled) {
+          console.error('Error loading coupons:', err);
+          setUserCoupons([]);
+          setLoadingCoupons(false);
+        }
       });
 
     return () => {
@@ -279,6 +351,73 @@ export default function ReservePitchPageMakeReservation() {
   // preferencia en segundo plano y se guarda su URL. Si falla, no se muestra
   // error (el clic en "Pagar seña" vuelve a intentarlo).
   const createdReservationId = createdReservation?.id ?? null;
+
+  // Persiste el id del hold para poder reanudar el polling tras un F5.
+  useEffect(() => {
+    if (createdReservationId === null) return;
+    writeStoredHoldReservationId(createdReservationId);
+  }, [createdReservationId]);
+
+  // Rehidrata el hold desde sessionStorage al montar la pantalla (F5 o
+  // reapertura de la pestaña). Solo se restaura si la reserva sigue esperando
+  // la seña y pertenece a la cancha de la ruta; cualquier otro estado limpia
+  // la clave. La pre-creación de la preferencia se reactiva sola al quedar
+  // `createdReservation` restaurado; el polling NO (requiere un nuevo clic).
+  useEffect(() => {
+    if (createdReservationId !== null) return;
+
+    const storedReservationId = readStoredHoldReservationId();
+    if (storedReservationId === null) {
+      setRestoringHold(false);
+      return;
+    }
+
+    let cancelled = false;
+    setRestoringHold(true);
+
+    paymentService
+      .checkPayment(storedReservationId)
+      .then((snapshot) => {
+        if (cancelled) return;
+        const reservation = snapshot.reservation;
+        const belongsToRoute = reservation.pitchId === null || !id || reservation.pitchId === Number(id);
+
+        if (reservation.status !== 'pendiente_pago' || !belongsToRoute) {
+          clearStoredHoldReservationId();
+          return;
+        }
+
+        setCreatedReservation({
+          id: reservation.id,
+          expiresAt: reservation.paymentExpiresAt ?? null,
+          // La hora de creación original no se persiste; se usa el momento de
+          // restauración solo como referencia de la barra de progreso.
+          createdAtMs: Date.now(),
+          depositAmount: typeof reservation.depositAmount === 'number' ? reservation.depositAmount : null,
+          totalAmount: typeof reservation.totalAmount === 'number' ? reservation.totalAmount : 0,
+          reservationDate: reservation.ReservationDate,
+          reservationTime: reservation.ReservationTime,
+        });
+        setRestoringHold(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const status = (err as { _status?: number } | null)?._status;
+        // Errores definitivos: la reserva ya no existe o no pertenece al usuario.
+        // Un fallo transitorio (red, 5xx) conserva la clave para reintentar en
+        // el próximo montaje/F5.
+        if (status === 400 || status === 403 || status === 404) {
+          clearStoredHoldReservationId();
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRestoringHold(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [createdReservationId, id]);
 
   useEffect(() => {
     if (createdReservationId === null) {
@@ -340,14 +479,133 @@ export default function ReservePitchPageMakeReservation() {
     return () => clearInterval(interval);
   }, [createdReservation]);
 
-  // Si el hold vence, liberar la pantalla y avisar en Mis reservas
+  // Si el hold vence, liberar la pantalla y avisar en Mis reservas.
+  // Se omite si el pago ya fue confirmado: en ese caso navega el efecto de
+  // confirmación tras mostrar "Seña realizada".
   useEffect(() => {
+    if (paymentConfirmed) return;
     if (createdReservation && remainingMs !== null && remainingMs <= 0) {
-      navigate('/myReservations', {
+      clearStoredHoldReservationId();
+      navigate(RESERVATIONS_LIST_PATH, {
         state: { reservationMessage: 'La reserva expiró porque no se pagó la seña a tiempo.' },
       });
     }
-  }, [createdReservation, remainingMs, navigate]);
+  }, [createdReservation, remainingMs, paymentConfirmed, navigate]);
+
+  // Polling del estado de la reserva mientras se espera la seña.
+  // - Solo se activa después de que el usuario hace clic en "Pagar seña"
+  //   (`paymentStarted`); al montar el componente no se consulta MercadoPago,
+  //   ni siquiera cuando el hold se rehidrata tras un F5.
+  // - Usa GET /api/payments/check/:id, que reconcilia con MercadoPago y aplica
+  //   la transición `pendiente_pago → confirmada` cuando el pago fue aprobado.
+  // - Primera verificación inmediata al iniciar el pago: si ya está confirmado,
+  //   muestra "Seña realizada" y redirige sin esperar el primer intervalo.
+  // - Se repite cada 10 s y se detiene cuando el estado deja de ser
+  //   `pendiente_pago`, cuando el hold expira (el efecto del countdown navega y
+  //   desmonta) y al desmontar el componente (clearInterval/clearTimeout).
+  useEffect(() => {
+    if (createdReservationId === null || !paymentStarted) {
+      setVerifyingPayment(false);
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let redirectTimeout: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+
+    setPaymentStatusMessage(null);
+    setPaymentConfirmed(false);
+    setVerifyingPayment(true);
+
+    const stopPolling = (): void => {
+      if (timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
+      }
+    };
+
+    const checkStatus = async (): Promise<void> => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+
+      try {
+        const snapshot = await paymentService.checkPayment(createdReservationId);
+        if (cancelled) return;
+
+        const status = snapshot.reservation.status;
+
+        // Sigue esperando la seña: el polling continúa.
+        if (status === 'pendiente_pago') {
+          setVerifyingPayment(true);
+          return;
+        }
+
+        // El estado cambió (éxito o cancelación): el polling ya no tiene sentido.
+        stopPolling();
+        setVerifyingPayment(false);
+
+        if (status === 'confirmada') {
+          clearStoredHoldReservationId();
+          setPaymentConfirmed(true);
+          setPaymentStatusMessage(null);
+          // Se muestra "Seña realizada" unos segundos antes de navegar.
+          redirectTimeout = setTimeout(() => {
+            if (cancelled) return;
+            navigate(RESERVATIONS_LIST_PATH, {
+              replace: true,
+              state: { reservationMessage: '¡Pago confirmado! Tu reserva quedó confirmada.' },
+            });
+          }, PAYMENT_CONFIRMATION_REDIRECT_DELAY_MS);
+          return;
+        }
+
+        if (status === 'expirada' || status === 'cancelada' || status === 'pago_rechazado') {
+          // El hold terminó sin pago: ya no corresponde reanudarlo tras un F5.
+          clearStoredHoldReservationId();
+          setPaymentStatusMessage(
+            status === 'expirada'
+              ? 'El plazo para pagar la seña expiró y el horario fue liberado.'
+              : status === 'pago_rechazado'
+                ? 'El pago fue rechazado y el horario fue liberado. Podés intentar reservar nuevamente.'
+                : 'La reserva fue cancelada.'
+          );
+          return;
+        }
+
+        // Cualquier otro estado implica que la reserva dejó de esperar la seña.
+        clearStoredHoldReservationId();
+        navigate(RESERVATIONS_LIST_PATH, { replace: true });
+      } catch (err) {
+        if (cancelled) return;
+        const status = (err as { _status?: number } | null)?._status;
+        // Errores definitivos (reserva inexistente o sin permisos): no reintentar.
+        if (status === 400 || status === 403 || status === 404) {
+          stopPolling();
+          clearStoredHoldReservationId();
+          setVerifyingPayment(false);
+          setPaymentStatusMessage(
+            resolvePaymentError(err, 'No pudimos verificar el estado del pago.').message
+          );
+        }
+        // Errores transitorios (red, 5xx): el próximo tick reintenta.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void checkStatus();
+    timer = setInterval(() => void checkStatus(), PAYMENT_STATUS_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+      if (redirectTimeout !== undefined) {
+        clearTimeout(redirectTimeout);
+        redirectTimeout = undefined;
+      }
+    };
+  }, [createdReservationId, paymentStarted, navigate]);
 
   // Descuento del cupón seleccionado y total a abonar. Se usa la misma
   // fórmula que el backend: total = precio * (100 - descuento) / 100.
@@ -355,6 +613,8 @@ export default function ReservePitchPageMakeReservation() {
     ? userCoupons.find((uc) => uc.id === selectedCouponId) ?? null
     : null;
   const discountPercent = selectedUserCoupon?.coupon.discount ?? 0;
+  // Monto descontado en el formulario (el backend recalcula el total definitivo).
+  const discountAmount = pitch ? Math.round(pitch.price * discountPercent) / 100 : 0;
   const totalWithDiscount = pitch
     ? Math.round(pitch.price * (100 - discountPercent)) / 100
     : 0;
@@ -421,6 +681,10 @@ export default function ReservePitchPageMakeReservation() {
         await fetchOccupiedSlots(id);
       }
 
+      // Reserva nueva: el polling del pago debe esperar un nuevo clic en pagar.
+      setPaymentStarted(false);
+      setPaymentConfirmed(false);
+
       setCreatedReservation({
         id: created.id,
         expiresAt: created.paymentExpiresAt ?? null,
@@ -466,6 +730,11 @@ export default function ReservePitchPageMakeReservation() {
     if (!createdReservation || paying) return;
 
     setHoldError(null);
+    // A partir de este clic comienza el polling de /check (10 s). Hasta ahora
+    // no se consultó MercadoPago: evita requests innecesarios si el usuario
+    // nunca inicia el pago.
+    setPaymentStarted(true);
+    setPaymentConfirmed(false);
 
     // Caso ideal: la preferencia ya está pre-creada, así que la apertura es
     // sincrónica con el gesto del usuario y no la bloquea el navegador.
@@ -523,8 +792,25 @@ export default function ReservePitchPageMakeReservation() {
     });
   };
 
+  // Tras restaurar el hold desde sessionStorage, esperar a que la cancha
+  // termine de cargar para no mostrar el resumen incompleto.
+  if (createdReservation && loading) {
+    return (
+      <div className="reserve-pitch-loading">
+        <div className="loading-spinner"></div>
+        <p className="loading-text">Cargando información de la cancha...</p>
+      </div>
+    );
+  }
+
   // Pantalla de hold: reserva creada, esperando el pago dentro del plazo del backend
   if (createdReservation) {
+    // Tras un F5 el estado del formulario está vacío; el resumen usa los datos
+    // de la reserva restaurada como fallback.
+    const holdDate = date || createdReservation.reservationDate || '';
+    const holdTime = selectedTime || createdReservation.reservationTime || '';
+    const holdTimeLabel = timeSlots.find(slot => slot.time === holdTime)?.label
+      ?? (holdTime.includes(':') ? `${holdTime.slice(0, 5)} hs` : holdTime ? `${holdTime} hs` : '');
     const expiresAtMs = createdReservation.expiresAt
       ? new Date(createdReservation.expiresAt).getTime()
       : null;
@@ -566,21 +852,58 @@ export default function ReservePitchPageMakeReservation() {
             </div>
           </div>
 
+          {paymentConfirmed ? (
+            <div
+              className="payment-confirmed"
+              role="status"
+              aria-live="assertive"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.65rem',
+                padding: '0.9rem 1.1rem',
+                borderRadius: '10px',
+                background: '#ecfdf5',
+                border: '1px solid #a7f3d0',
+                borderLeft: '5px solid #059669',
+                color: '#065f46',
+                fontSize: '0.95rem',
+                fontWeight: 600,
+              }}
+            >
+              <span aria-hidden="true">✓</span>
+              <span>Seña realizada. Redirigiendo a tus reservas…</span>
+            </div>
+          ) : (
+            verifyingPayment && (
+              <div className="payment-verifying" role="status" aria-live="polite">
+                <span className="payment-verifying__spinner" aria-hidden="true" />
+                <span>Verificando el estado del pago…</span>
+              </div>
+            )
+          )}
+
+          {paymentStatusMessage && (
+            <div className="payment-status-message" role="alert">
+              {paymentStatusMessage}
+            </div>
+          )}
+
           <div className="reservation-summary">
             <div className="summary-item">
               <span>Cancha:</span>
               <strong>#{pitch?.id} - {pitch?.business?.businessName || 'Negocio'}</strong>
             </div>
-            {date && (
+            {holdDate && (
               <div className="summary-item">
                 <span>Fecha:</span>
-                <strong>{formatSpanishDate(date)}</strong>
+                <strong>{formatSpanishDate(holdDate)}</strong>
               </div>
             )}
-            {selectedTime && (
+            {holdTime && (
               <div className="summary-item">
                 <span>Horario:</span>
-                <strong>{timeSlots.find(slot => slot.time === selectedTime)?.label ?? selectedTime}</strong>
+                <strong>{holdTimeLabel}</strong>
               </div>
             )}
             {discountPercent > 0 && (
@@ -622,8 +945,11 @@ export default function ReservePitchPageMakeReservation() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => navigate('/myReservations')}
-              disabled={paying}
+              onClick={() => {
+                clearStoredHoldReservationId();
+                navigate('/myReservations');
+              }}
+              disabled={paying || paymentConfirmed}
             >
               Ver mis reservas
             </button>
@@ -631,13 +957,15 @@ export default function ReservePitchPageMakeReservation() {
               type="button"
               className="btn btn-primary"
               onClick={handlePayDeposit}
-              disabled={paying || preparingPayment || holdExpired || createdReservation.depositAmount === null}
+              disabled={paying || preparingPayment || holdExpired || paymentConfirmed || createdReservation.depositAmount === null}
             >
               {paying || preparingPayment ? (
                 <>
                   <span className="button-spinner"></span>
                   {paying ? 'Iniciando pago...' : 'Preparando pago...'}
                 </>
+              ) : paymentConfirmed ? (
+                'Seña realizada'
               ) : createdReservation.depositAmount !== null ? (
                 `Pagar seña ($${createdReservation.depositAmount})`
               ) : (
@@ -646,6 +974,15 @@ export default function ReservePitchPageMakeReservation() {
             </button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (restoringHold) {
+    return (
+      <div className="reserve-pitch-loading">
+        <div className="loading-spinner"></div>
+        <p className="loading-text">Recuperando tu reserva...</p>
       </div>
     );
   }
@@ -970,36 +1307,6 @@ export default function ReservePitchPageMakeReservation() {
               </div>
             )}
 
-            {userCoupons.length > 0 && (
-              <div className="form-group">
-                <label className="form-label" htmlFor="coupon-select">
-                  <span className="label-icon">.</span>
-                  Cupón de descuento
-                </label>
-                <select
-                  id="coupon-select"
-                  value={selectedCouponId ?? ''}
-                  onChange={(e) => setSelectedCouponId(e.target.value ? Number(e.target.value) : null)}
-                  className="form-input"
-                >
-                  <option value="">Sin cupón</option>
-                  {userCoupons.map((uc) => (
-                    <option key={uc.id} value={uc.id}>
-                      Cupón - {uc.coupon.discount}% off
-                    </option>
-                  ))}
-                </select>
-                {discountPercent > 0 && (
-                  <div className="selected-time-info">
-                    <div>Precio original: <strong>${pitch.price}</strong></div>
-                    <div>
-                      Con descuento: <strong>${totalWithDiscount}</strong> ({discountPercent}% off)
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {date && busyTimes.length > 0 && (
               <div className="busy-times-warning">
                 <div className="warning-header">
@@ -1081,13 +1388,50 @@ export default function ReservePitchPageMakeReservation() {
                 <strong>#{pitch.id} - {pitch.business?.businessName || 'Negocio'}</strong>
               </div>
               <div className="summary-item">
-                <span>Precio por hora:</span>
+                <span>Subtotal:</span>
                 <strong>${pitch.price}</strong>
               </div>
-              {discountPercent > 0 && (
-                <div className="summary-item">
+
+              <div className="coupon-section">
+                {loadingCoupons ? (
+                  <p className="coupon-loading" role="status">Cargando cupones...</p>
+                ) : (
+                  <>
+                    {userCoupons.length > 0 && (
+                      <div className="coupon-banner" role="status">
+                        🎁 Tenés {userCoupons.length} {userCoupons.length === 1 ? 'cupón disponible' : 'cupones disponibles'}
+                      </div>
+                    )}
+                    <div className="form-group coupon-selector">
+                      <label className="form-label" htmlFor="coupon-select">
+                        <span className="label-icon">.</span>
+                        Cupón de descuento
+                      </label>
+                      <select
+                        id="coupon-select"
+                        value={selectedCouponId ?? ''}
+                        onChange={(e) => setSelectedCouponId(e.target.value ? Number(e.target.value) : null)}
+                        className="form-input"
+                        disabled={userCoupons.length === 0}
+                      >
+                        <option value="">
+                          {userCoupons.length === 0 ? 'Sin cupones disponibles' : 'Sin cupón'}
+                        </option>
+                        {userCoupons.map((uc) => (
+                          <option key={uc.id} value={uc.id}>
+                            Cupón - {uc.coupon.discount}% off
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {selectedCouponId !== null && discountPercent > 0 && (
+                <div className="summary-item coupon-discount">
                   <span>Descuento:</span>
-                  <strong>{discountPercent}% off</strong>
+                  <strong>-{discountPercent}% (-${discountAmount})</strong>
                 </div>
               )}
               <div className="summary-item">

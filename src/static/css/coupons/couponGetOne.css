@@ -1,0 +1,70 @@
+/* static/css/coupons/couponGetOne.css */
+
+/* Ajustes de los badges compartidos dentro de la tarjeta oscura de detalle */
+.detail-card .coupon-type-badge {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+.detail-card .coupon-expiry-date {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.detail-card .coupon-expiry-hint {
+  color: #94a3b8;
+}
+
+.detail-card .coupon-expiry-hint.is-soon {
+  color: #fbbf24;
+}
+
+.detail-card .coupon-expiry-hint.is-expired {
+  color: #f87171;
+}
+
+/* Nota explicativa para cupones de bienvenida */
+.coupon-detail-note {
+  background-color: #f5f0fa;
+  border: 1px solid #ddc9ee;
+  border-left: 4px solid #7b3fa0;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.75rem;
+  color: #4c1d95;
+  box-shadow: 0 2px 6px rgba(91, 42, 134, 0.08);
+}
+
+.coupon-detail-note p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.coupon-detail-note p + p {
+  margin-top: 0.35rem;
+}
+
+.coupon-detail-note-title {
+  font-weight: 700;
+  font-size: 1rem !important;
+}
+
+.coupon-detail-note-active {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.coupon-detail-note-inactive {
+  color: #b45309;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .coupon-detail-note {
+    padding: 0.85rem 1rem;
+  }
+
+  .coupon-detail-note p {
+    font-size: 0.88rem;
+  }
+}

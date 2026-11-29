@@ -1,10 +1,114 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, Link, useOutletContext } from "react-router";
 import "../../../static/css/users/userDetail.css";
-import { couponService } from "../../../services";
+import "../../../static/css/coupons/couponGetAll.css";
+import "../../../static/css/coupons/couponGetOne.css";
+import { couponService, userCouponService } from "../../../services";
 import DeleteConfirm from "../../../components/DeleteConfirm";
 import { errorHandler } from "../../../utils/errorHandler";
+import {
+  WELCOME_STATE_META,
+  getExpiryInfo,
+  getStatusInfo,
+  getWelcomeState,
+  isWelcomeCoupon,
+} from "../../../utils/couponStatus";
 import type { Coupon } from "../../../types/couponType";
+
+function formatDiscount(discount?: number): string {
+  if (discount === undefined || discount === null) return "0%";
+  return `${discount}%`;
+}
+
+function formatDate(dateStr?: string): string {
+  if (!dateStr) return "Sin fecha";
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString("es-ES", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
+/**
+ * Indicador relativo de vencimiento para la vista de detalle.
+ * A diferencia de la lista (que solo muestra el aviso cuando está por
+ * expirar), aquí siempre se indica la distancia respecto de hoy.
+ */
+function getRelativeExpiry(
+  expiringDate: string | undefined,
+  now: Date
+): { text: string; tone: "expired" | "soon" | "neutral" } | null {
+  const { date, expired, daysLeft } = getExpiryInfo(expiringDate, now);
+  if (!date || daysLeft === null) return null;
+
+  if (expired) {
+    const days = Math.abs(daysLeft);
+    return {
+      text: `Venció hace ${days} ${days === 1 ? "día" : "días"}`,
+      tone: "expired",
+    };
+  }
+
+  if (daysLeft === 0) return { text: "Vence hoy", tone: "soon" };
+  if (daysLeft === 1) return { text: "Vence mañana", tone: "soon" };
+  if (daysLeft <= 7) return { text: `Vence en ${daysLeft} días`, tone: "soon" };
+
+  return { text: `Vence en ${daysLeft} días`, tone: "neutral" };
+}
+
+function CouponTypeBadge({
+  coupon,
+  activeWelcomeId,
+  now,
+}: {
+  coupon: Coupon;
+  activeWelcomeId: number | null;
+  now: Date;
+}) {
+  if (!isWelcomeCoupon(coupon)) {
+    return (
+      <span className="coupon-type-badge coupon-type-badge--normal">
+        Cupón Normal
+      </span>
+    );
+  }
+
+  const meta = WELCOME_STATE_META[getWelcomeState(coupon, activeWelcomeId, now)];
+
+  return (
+    <span className="coupon-type-badge coupon-type-badge--welcome">
+      <span aria-hidden="true">🎁</span>
+      <span>Cupón de Bienvenida</span>
+      <span className="coupon-welcome-state" style={{ color: meta.color }}>
+        <span
+          className="coupon-welcome-dot"
+          style={{ backgroundColor: meta.color }}
+          aria-hidden="true"
+        />
+        {meta.label}
+      </span>
+    </span>
+  );
+}
+
+function CouponStatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
+  const { label, background, color } = getStatusInfo(coupon, now);
+
+  return (
+    <span
+      className="coupon-status-badge"
+      style={{ backgroundColor: background, color }}
+    >
+      {label}
+    </span>
+  );
+}
 
 export default function CouponGetOne() {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +121,8 @@ export default function CouponGetOne() {
   }>();
 
   const [coupon, setCoupon] = useState<Coupon | null>(null);
+  const [activeWelcomeId, setActiveWelcomeId] = useState<number | null>(null);
+  const [assignmentCount, setAssignmentCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchId, setSearchId] = useState("");
@@ -25,39 +131,49 @@ export default function CouponGetOne() {
     isLoading: false,
   });
 
-  const formatDiscount = (discount?: number): string => {
-    if (discount === undefined || discount === null) return "0%";
-    return `${discount}%`;
-  };
-
-  const formatDate = (dateStr?: string): string => {
-    if (!dateStr) return "Sin fecha";
+  const loadAssignmentCount = useCallback(async (couponId: number) => {
     try {
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString("es-ES", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      });
+      const assignments = await userCouponService.getAll();
+      const list = Array.isArray(assignments) ? assignments : [];
+      const count = list.filter((uc) => {
+        const ref = uc.coupon as unknown;
+        const assignedCouponId =
+          typeof ref === "number"
+            ? ref
+            : (ref as { id?: number } | null | undefined)?.id;
+        return assignedCouponId === couponId;
+      }).length;
+      setAssignmentCount(count);
     } catch {
-      return dateStr;
-    }
-  };
-
-  const fetchCoupon = useCallback(async (targetId: string | number) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await couponService.getOne(targetId);
-      setCoupon(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Error al cargar cupón");
-      setCoupon(null);
-    } finally {
-      setLoading(false);
+      // El contador es información opcional: si no está disponible se oculta.
+      setAssignmentCount(null);
     }
   }, []);
+
+  const fetchCoupon = useCallback(
+    async (targetId: string | number) => {
+      try {
+        setLoading(true);
+        setError(null);
+        setAssignmentCount(null);
+
+        const [data, activeWelcome] = await Promise.all([
+          couponService.getOne(targetId),
+          couponService.getActiveWelcomeCoupon(),
+        ]);
+
+        setCoupon(data);
+        setActiveWelcomeId(activeWelcome?.id ?? null);
+        loadAssignmentCount(data.id);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Error al cargar cupón");
+        setCoupon(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadAssignmentCount],
+  );
 
   useEffect(() => {
     if (id) {
@@ -173,6 +289,11 @@ export default function CouponGetOne() {
     );
   }
 
+  const now = new Date();
+  const welcome = isWelcomeCoupon(coupon);
+  const isActiveWelcome = activeWelcomeId !== null && coupon.id === activeWelcomeId;
+  const relativeExpiry = getRelativeExpiry(coupon.expiringDate, now);
+
   return (
     <div className="detail-container">
       <DeleteConfirm
@@ -206,6 +327,17 @@ export default function CouponGetOne() {
           </div>
 
           <div className="detail-item">
+            <label>Tipo:</label>
+            <div>
+              <CouponTypeBadge
+                coupon={coupon}
+                activeWelcomeId={activeWelcomeId}
+                now={now}
+              />
+            </div>
+          </div>
+
+          <div className="detail-item">
             <label>Descuento:</label>
             <span
               style={{
@@ -221,29 +353,59 @@ export default function CouponGetOne() {
           <div className="detail-item">
             <label>Estado:</label>
             <div>
-              <span
-                className={`status-badge ${
-                  coupon.status?.toLowerCase() === "active" ||
-                  coupon.status?.toLowerCase() === "activo"
-                    ? "status-active"
-                    : "status-inactive"
-                }`}
-              >
-                {coupon.status?.toLowerCase() === "active" ||
-                coupon.status?.toLowerCase() === "activo"
-                  ? "🟢"
-                  : "🔴"}{" "}
-                {coupon.status}
-              </span>
+              <CouponStatusBadge coupon={coupon} now={now} />
             </div>
           </div>
 
           <div className="detail-item">
             <label>Fecha de Vencimiento:</label>
-            <span>{formatDate(coupon.expiringDate)}</span>
+            <div className="coupon-expiry">
+              <span className="coupon-expiry-date">
+                {formatDate(coupon.expiringDate)}
+              </span>
+              {relativeExpiry && (
+                <span
+                  className={`coupon-expiry-hint ${
+                    relativeExpiry.tone === "expired"
+                      ? "is-expired"
+                      : relativeExpiry.tone === "soon"
+                        ? "is-soon"
+                        : ""
+                  }`}
+                >
+                  {relativeExpiry.text}
+                </span>
+              )}
+            </div>
           </div>
+
+          {assignmentCount !== null && (
+            <div className="detail-item">
+              <label>Asignaciones:</label>
+              <span>
+                {assignmentCount}{" "}
+                {assignmentCount === 1 ? "asignación" : "asignaciones"}
+              </span>
+            </div>
+          )}
         </div>
       </div>
+
+      {welcome && (
+        <div className="coupon-detail-note">
+          <p className="coupon-detail-note-title">🎁 Cupón de bienvenida</p>
+          <p>Se asigna automáticamente a nuevos registros.</p>
+          {isActiveWelcome ? (
+            <p className="coupon-detail-note-active">
+              ✅ Este es el cupón de bienvenida actual.
+            </p>
+          ) : (
+            <p className="coupon-detail-note-inactive">
+              ⚠️ No es el cupón de bienvenida vigente en este momento.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="detail-actions">
         <Link to={`/admin/coupons/update/${coupon.id}`} className="edit-button">

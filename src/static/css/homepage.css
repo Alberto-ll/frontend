@@ -7,8 +7,8 @@
 
 /* Hero section específica de Homepage */
 .Content-Homepage .hero-section {
-    background: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), 
-                url('https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fsportmaster.mx%2Fwp-content%2Fuploads%2Fcancha-de-futbol-soccer-con-pasto-sintetico-1-1024x683.jpg&f=1&nofb=1&ipt=9a55cd83374bbdbea0010f72362beec68d77208ffc7ff6ed93488a2827473c68');
+    background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
+                url('/soccer-field-at-sunset.webp');
     background-size: cover;
     background-position: center;
     color: white;

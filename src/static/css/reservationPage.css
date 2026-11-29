@@ -654,6 +654,40 @@
   color: var(--color-text-dark);
 }
 
+/* Selector de cupón dentro del resumen de la reserva.
+   Se ubica entre el subtotal y el total para que el descuento sea visible
+   antes de confirmar, aunque el usuario no tenga cupones asignados. */
+.coupon-section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.coupon-loading {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+.coupon-banner {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eafaf1;
+  border: 1px solid var(--color-success-dark);
+  color: var(--color-success-dark);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.coupon-selector .form-label {
+  margin-bottom: 0.4rem;
+  font-size: 0.95rem;
+}
+
+.coupon-discount strong {
+  color: var(--color-success-dark);
+}
+
 .availability-status .available {
   color: var(--color-success-dark);
 }
@@ -790,6 +824,42 @@
 
 .hold-timer--expired .hold-timer__bar-fill {
   background: #9ca3af;
+}
+
+/* Aviso de verificación del pago (polling de /api/payments/status). */
+.payment-verifying {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.payment-verifying__spinner {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #bfdbfe;
+  border-top-color: #1d4ed8;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.payment-status-message {
+  padding: 0.9rem 1.1rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 5px solid #dc2626;
+  color: #991b1b;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 /* Aviso informativo: la seña no es reembolsable.

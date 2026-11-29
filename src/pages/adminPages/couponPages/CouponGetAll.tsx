@@ -1,13 +1,125 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import '../../../static/css/users/usersGetAll.css';
+import '../../../static/css/coupons/couponGetAll.css';
 import DeleteConfirm from '../../../components/DeleteConfirm';
 import { couponService } from '../../../services';
 import { errorHandler } from '../../../utils/errorHandler';
+import {
+  WELCOME_STATE_META,
+  getExpiryHint,
+  getExpiryInfo,
+  getStatusInfo,
+  getWelcomeState,
+  isWelcomeCoupon,
+  parseExpiringDate,
+} from '../../../utils/couponStatus';
 import type { Coupon } from '../../../types/couponType';
+import type { WelcomeState } from '../../../utils/couponStatus';
+
+/**
+ * Grupos de ordenamiento:
+ *  0 → cupones de bienvenida activos (incluye "por expirar")
+ *  1 → otros cupones activos
+ *  2 → cupones expirados o no vigentes
+ */
+function getCouponGroup(coupon: Coupon, now: Date): number {
+  const { expired } = getExpiryInfo(coupon.expiringDate, now);
+  const normalizedStatus = (coupon.status ?? '').trim().toLowerCase();
+  const statusActive = normalizedStatus === 'activo' || normalizedStatus === 'active';
+
+  if (expired || !statusActive) return 2;
+  return isWelcomeCoupon(coupon) ? 0 : 1;
+}
+
+function formatDiscount(discount: number): string {
+  if (discount === undefined || discount === null) return '0%';
+  return `${discount}%`;
+}
+
+function formatDate(dateStr?: string): string {
+  if (!dateStr) return 'Sin fecha';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('es-ES', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
+function WelcomeBadge({ state }: { state: WelcomeState }) {
+  const meta = WELCOME_STATE_META[state];
+
+  return (
+    <span className="coupon-type-badge coupon-type-badge--welcome">
+      <span aria-hidden="true">🎁</span>
+      <span>Bienvenida</span>
+      <span className="coupon-welcome-state" style={{ color: meta.color }}>
+        <span
+          className="coupon-welcome-dot"
+          style={{ backgroundColor: meta.color }}
+          aria-hidden="true"
+        />
+        {meta.label}
+      </span>
+    </span>
+  );
+}
+
+function CouponTypeBadge({
+  coupon,
+  activeWelcomeId,
+  now
+}: {
+  coupon: Coupon;
+  activeWelcomeId: number | null;
+  now: Date;
+}) {
+  if (!isWelcomeCoupon(coupon)) {
+    return <span className="coupon-type-badge coupon-type-badge--normal">Cupón Normal</span>;
+  }
+
+  return <WelcomeBadge state={getWelcomeState(coupon, activeWelcomeId, now)} />;
+}
+
+function StatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
+  const { label, background, color } = getStatusInfo(coupon, now);
+
+  return (
+    <span className="coupon-status-badge" style={{ backgroundColor: background, color }}>
+      {label}
+    </span>
+  );
+}
+
+function ExpiryCell({ coupon, now }: { coupon: Coupon; now: Date }) {
+  const { date, expired, daysLeft } = getExpiryInfo(coupon.expiringDate, now);
+  const hint = getExpiryHint(expired, daysLeft, Boolean(date));
+
+  return (
+    <div className="coupon-expiry">
+      <span className="coupon-expiry-date">{formatDate(coupon.expiringDate)}</span>
+      {hint && (
+        <span
+          className={`coupon-expiry-hint ${
+            hint.tone === 'expired' ? 'is-expired' : 'is-soon'
+          }`}
+        >
+          {hint.text}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function CouponGetAll() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [activeWelcomeId, setActiveWelcomeId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,33 +133,18 @@ export default function CouponGetAll() {
     showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void;
   }>();
 
-  const formatDiscount = (discount: number): string => {
-    if (discount === undefined || discount === null) return '0%';
-    return `${discount}%`;
-  };
-
-  const formatDate = (dateStr?: string): string => {
-    if (!dateStr) return 'Sin fecha';
-    try {
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString('es-ES', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      });
-    } catch {
-      return dateStr;
-    }
-  };
-
   const getAll = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const data = await couponService.getAll();
+      const [data, activeWelcome] = await Promise.all([
+        couponService.getAll(),
+        couponService.getActiveWelcomeCoupon(),
+      ]);
+
       setCoupons(Array.isArray(data) ? data : []);
+      setActiveWelcomeId(activeWelcome?.id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar cupones');
     } finally {
@@ -90,10 +187,19 @@ export default function CouponGetAll() {
     setCouponToDelete(null);
   };
 
-  // Las plantillas de bienvenida se muestran primero en el listado
+  const now = new Date();
+
+  // Orden: bienvenida activa → otros activos → expirados/no vigentes.
+  // Dentro de cada grupo, por fecha de vencimiento ascendente.
   const sortedCoupons = [...coupons].sort((a, b) => {
-    if (a.isTemplate === b.isTemplate) return 0;
-    return a.isTemplate ? -1 : 1;
+    const groupDiff = getCouponGroup(a, now) - getCouponGroup(b, now);
+    if (groupDiff !== 0) return groupDiff;
+
+    const aTime = parseExpiringDate(a.expiringDate)?.getTime() ?? Number.POSITIVE_INFINITY;
+    const bTime = parseExpiringDate(b.expiringDate)?.getTime() ?? Number.POSITIVE_INFINITY;
+    if (aTime !== bTime) return aTime - bTime;
+
+    return a.id - b.id;
   });
 
   if (loading) {
@@ -151,8 +257,8 @@ export default function CouponGetAll() {
                     <th>Tipo</th>
                     <th>Descuento</th>
                     <th>Estado</th>
-                    <th>Fecha de Vencimiento</th>
-                    <th>Acciones</th>
+                    <th className="coupon-expiry-cell">Fecha de Vencimiento</th>
+                    <th className="coupon-actions-cell">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -160,48 +266,22 @@ export default function CouponGetAll() {
                     <tr key={coupon.id || index} className="table-row">
                       <td className="table-cell">#{coupon.id}</td>
                       <td className="table-cell">
-                        {coupon.isTemplate ? (
-                          <span
-                            style={{
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              fontSize: '0.85rem',
-                              fontWeight: 600,
-                              backgroundColor: '#fff3cd',
-                              color: '#856404'
-                            }}
-                          >
-                            🎁 Bienvenida
-                          </span>
-                        ) : (
-                          <span style={{ color: '#6c757d' }}>Normal</span>
-                        )}
+                        <CouponTypeBadge
+                          coupon={coupon}
+                          activeWelcomeId={activeWelcomeId}
+                          now={now}
+                        />
                       </td>
                       <td className="table-cell">
                         <strong>{formatDiscount(coupon.discount)}</strong>
                       </td>
                       <td className="table-cell">
-                        <span
-                          style={{
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                            fontSize: '0.85rem',
-                            fontWeight: 600,
-                            backgroundColor:
-                              coupon.status?.toLowerCase() === 'active' || coupon.status?.toLowerCase() === 'activo'
-                                ? '#e8f8f0'
-                                : '#fdeeed',
-                            color:
-                              coupon.status?.toLowerCase() === 'active' || coupon.status?.toLowerCase() === 'activo'
-                                ? '#27ae60'
-                                : '#e74c3c'
-                          }}
-                        >
-                          {coupon.status || 'N/A'}
-                        </span>
+                        <StatusBadge coupon={coupon} now={now} />
                       </td>
-                      <td className="table-cell">{formatDate(coupon.expiringDate)}</td>
-                      <td className="table-cell">
+                      <td className="table-cell coupon-expiry-cell">
+                        <ExpiryCell coupon={coupon} now={now} />
+                      </td>
+                      <td className="table-cell coupon-actions-cell">
                         <div className="action-buttons">
                           <Link
                             to={`/admin/coupons/detail/${coupon.id}`}

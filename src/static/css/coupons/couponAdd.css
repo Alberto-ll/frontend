@@ -1,0 +1,144 @@
+/* static/css/coupons/couponAdd.css */
+/* Paneles informativos del cupón de bienvenida en el alta de cupones. */
+
+.coupon-welcome-panel {
+  background-color: #f5f0fa;
+  border: 1px solid #ddc9ee;
+  border-left: 4px solid #7b3fa0;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  color: #4c1d95;
+  box-shadow: 0 2px 6px rgba(91, 42, 134, 0.08);
+}
+
+.coupon-welcome-panel--conflict {
+  background-color: #fdeeed;
+  border-color: #f5c2c0;
+  border-left-color: #e74c3c;
+  color: #922b21;
+}
+
+.coupon-welcome-panel-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+
+.coupon-welcome-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.coupon-welcome-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.coupon-welcome-detail-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.coupon-welcome-detail-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.coupon-welcome-panel-note {
+  margin: 0.85rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* Panel de conflicto mostrado antes del formulario */
+.coupon-welcome-conflict {
+  max-width: 800px;
+  margin: 0 auto 1.5rem;
+}
+
+.coupon-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.coupon-welcome-actions .save-button,
+.coupon-welcome-actions .cancel-button,
+.coupon-welcome-view-button {
+  min-width: unset;
+  height: auto;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.85rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.coupon-welcome-view-button {
+  border: 2px solid #7b3fa0;
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #5b2a86;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.coupon-welcome-view-button:hover {
+  background-color: #f5f0fa;
+  transform: translateY(-1px);
+}
+
+.coupon-welcome-view-button:focus {
+  outline: 3px solid rgba(123, 63, 160, 0.3);
+  outline-offset: 2px;
+}
+
+/* Panel inline dentro del formulario */
+.coupon-welcome-active {
+  margin-top: 0.85rem;
+}
+
+.coupon-welcome-help-line {
+  display: block;
+}
+
+.coupon-welcome-help-line + .coupon-welcome-help-line {
+  margin-top: 0.2rem;
+}
+
+.coupon-welcome-disabled-hint {
+  display: inline-block;
+  color: #b45309;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.coupon-welcome-load-error {
+  display: inline-block;
+  color: #b45309;
+  font-style: normal;
+}
+
+@media (max-width: 480px) {
+  .coupon-welcome-panel {
+    padding: 0.85rem 1rem;
+  }
+
+  .coupon-welcome-actions {
+    flex-direction: column;
+  }
+
+  .coupon-welcome-actions .save-button,
+  .coupon-welcome-actions .cancel-button,
+  .coupon-welcome-view-button {
+    width: 100%;
+  }
+}
