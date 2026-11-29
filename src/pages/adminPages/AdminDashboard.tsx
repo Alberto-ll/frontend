@@ -21,6 +21,9 @@ import {
   couponService,
   categoryService
 } from '../../services';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
+import StatCard from '../../components/admin/StatCard';
+import '../../static/css/adminUi.css';
 import '../../static/css/adminDashboard.css';
 
 interface DashboardStats {
@@ -88,19 +91,20 @@ const AdminDashboard: React.FC = () => {
   }, []);
 
   return (
-    <div className="admin-dashboard-container">
-      {/* Hero / Bienvenida */}
-      <div className="admin-dashboard-hero">
-        <div className="admin-hero-text">
-          <h1>Panel de Administración</h1>
-          <p>
+    <div className="admin-page">
+      <AdminPageHeader
+        title="Panel de Administración"
+        subtitle={
+          <>
             Bienvenido, <strong>{userData?.name || 'Administrador'}</strong>. Control centralizado de recursos y operaciones de FútbolYa.
-          </p>
-        </div>
-        <div className="admin-hero-badge">
-          <FaRegCheckCircle /> Modo Administrador
-        </div>
-      </div>
+          </>
+        }
+        badge={
+          <>
+            <FaRegCheckCircle /> Modo Administrador
+          </>
+        }
+      />
 
       {/* Métricas rápidas */}
       <div>
@@ -108,65 +112,42 @@ const AdminDashboard: React.FC = () => {
           <FaUserCog /> Resumen General del Sistema
         </h2>
         <div className="admin-metrics-grid">
-          <div className="admin-metric-card">
-            <div className="admin-metric-icon green">
-              <FaStore />
-            </div>
-            <div className="admin-metric-info">
-              <span className="admin-metric-value">{loading ? '...' : stats.businesses}</span>
-              <span className="admin-metric-label">Negocios</span>
-            </div>
-          </div>
-
-          <div className="admin-metric-card">
-            <div className="admin-metric-icon blue">
-              <FaFutbol />
-            </div>
-            <div className="admin-metric-info">
-              <span className="admin-metric-value">{loading ? '...' : stats.pitches}</span>
-              <span className="admin-metric-label">Canchas</span>
-            </div>
-          </div>
-
-          <div className="admin-metric-card">
-            <div className="admin-metric-icon orange">
-              <FaUsers />
-            </div>
-            <div className="admin-metric-info">
-              <span className="admin-metric-value">{loading ? '...' : stats.users}</span>
-              <span className="admin-metric-label">Usuarios</span>
-            </div>
-          </div>
-
-          <div className="admin-metric-card">
-            <div className="admin-metric-icon purple">
-              <FaMapMarkerAlt />
-            </div>
-            <div className="admin-metric-info">
-              <span className="admin-metric-value">{loading ? '...' : stats.localities}</span>
-              <span className="admin-metric-label">Localidades</span>
-            </div>
-          </div>
-
-          <div className="admin-metric-card">
-            <div className="admin-metric-icon red">
-              <FaTicketAlt />
-            </div>
-            <div className="admin-metric-info">
-              <span className="admin-metric-value">{loading ? '...' : stats.coupons}</span>
-              <span className="admin-metric-label">Cupones</span>
-            </div>
-          </div>
-
-          <div className="admin-metric-card">
-            <div className="admin-metric-icon teal">
-              <FaUserShield />
-            </div>
-            <div className="admin-metric-info">
-              <span className="admin-metric-value">{loading ? '...' : stats.categories}</span>
-              <span className="admin-metric-label">Categorías</span>
-            </div>
-          </div>
+          <StatCard
+            icon={<FaStore />}
+            value={loading ? '...' : stats.businesses}
+            label="Negocios"
+            tone="green"
+          />
+          <StatCard
+            icon={<FaFutbol />}
+            value={loading ? '...' : stats.pitches}
+            label="Canchas"
+            tone="blue"
+          />
+          <StatCard
+            icon={<FaUsers />}
+            value={loading ? '...' : stats.users}
+            label="Usuarios"
+            tone="orange"
+          />
+          <StatCard
+            icon={<FaMapMarkerAlt />}
+            value={loading ? '...' : stats.localities}
+            label="Localidades"
+            tone="purple"
+          />
+          <StatCard
+            icon={<FaTicketAlt />}
+            value={loading ? '...' : stats.coupons}
+            label="Cupones"
+            tone="red"
+          />
+          <StatCard
+            icon={<FaUserShield />}
+            value={loading ? '...' : stats.categories}
+            label="Categorías"
+            tone="teal"
+          />
         </div>
       </div>
 
