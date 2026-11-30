@@ -19,5 +19,7 @@ export type UserCoupon = {
   coupon: Coupon;
   status: UserCouponStatus;
   assignedAt: string;
+  /** Descuento congelado al momento de asignar (0-100). */
+  discountAtAssignment: number;
   usedAt?: string | null;
 };

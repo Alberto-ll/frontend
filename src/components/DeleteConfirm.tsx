@@ -11,6 +11,8 @@ interface DeleteConfirmProps {
   confirmText?: string;
   cancelText?: string;
   isLoading?: boolean;
+  /** Texto mostrado mientras la acción está en curso. */
+  loadingText?: string;
 }
 
 const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
@@ -22,7 +24,8 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
   onCancel,
   confirmText = "Eliminar",
   cancelText = "Cancelar",
-  isLoading = false
+  isLoading = false,
+  loadingText = "Eliminando..."
 }) => {
   // Cerrar con ESC
   React.useEffect(() => {
@@ -94,7 +97,7 @@ const DeleteConfirm: React.FC<DeleteConfirmProps> = ({
             {isLoading ? (
               <>
                 <span className="loading-spinner"></span>
-                Eliminando...
+                {loadingText}
               </>
             ) : (
               <>

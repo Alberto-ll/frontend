@@ -1277,6 +1277,111 @@
     margin-top: 0.1rem;
 }
 
+/* ============ MODAL DE ASIGNACIÓN ============ */
+
+.admin-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--admin-space-4);
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+}
+
+.admin-modal {
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--admin-surface);
+    border-radius: var(--admin-radius-lg);
+    box-shadow: var(--admin-shadow-lg);
+    font-family: inherit;
+}
+
+.admin-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--admin-space-2);
+    padding: var(--admin-space-4) var(--admin-space-5);
+    background: linear-gradient(135deg, var(--admin-dark), var(--admin-dark-soft));
+    color: var(--admin-on-dark);
+}
+
+.admin-modal__title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.admin-modal__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--admin-radius);
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--admin-on-dark);
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.admin-modal__close:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.admin-modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-3);
+    padding: var(--admin-space-5);
+}
+
+.admin-modal__footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-2);
+    padding: 0 var(--admin-space-5) var(--admin-space-5);
+}
+
+.admin-modal__footer .admin-btn {
+    width: 100%;
+}
+
+.admin-coupon-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem var(--admin-space-3);
+    padding: var(--admin-space-2) var(--admin-space-3);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--admin-radius);
+    background: var(--admin-slate-50);
+    font-size: 0.85rem;
+    color: var(--admin-slate-700);
+}
+
+.admin-coupon-summary strong {
+    color: var(--admin-dark);
+}
+
+@media (min-width: 640px) {
+    .admin-modal__footer {
+        flex-direction: row;
+        justify-content: flex-end;
+    }
+
+    .admin-modal__footer .admin-btn {
+        width: auto;
+    }
+}
+
 /* ============ UTILIDADES ============ */
 
 .admin-visually-hidden {

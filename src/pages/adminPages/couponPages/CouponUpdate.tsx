@@ -219,14 +219,11 @@ export default function CouponUpdate() {
     navigate('/admin/coupons/getAll');
   };
 
-  // Fecha de hoy en formato YYYY-MM-DD (local) para el atributo min del input date.
-  const getTodayString = (): string => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+  // Fecha mínima seleccionable: la fecha ya guardada del cupón (YYYY-MM-DD).
+  // No se puede acortar la expiración; el backend valida lo mismo como segunda capa.
+  // Si la fecha guardada está en el pasado, el input permite exactamente esa fecha.
+  const getMinExpiringDate = (): string | undefined =>
+    coupon ? formatDateForInput(coupon.expiringDate) : undefined;
 
   // Vista de búsqueda manual cuando no hay ID en la URL ni cupón cargado.
   if (!id && !coupon) {
@@ -357,7 +354,7 @@ export default function CouponUpdate() {
                 name="expiringDate"
                 value={formData.expiringDate}
                 onChange={handleInputChange}
-                min={formData.status === 'expirado' ? undefined : getTodayString()}
+                min={getMinExpiringDate()}
                 required
                 className="admin-input"
               />
