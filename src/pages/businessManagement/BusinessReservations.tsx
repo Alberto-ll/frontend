@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useRef, type ChangeEvent } from 'react';
 import { useOutletContext, Navigate } from 'react-router';
 import { useSearchParams } from 'react-router-dom';
-import { parseLocalDate } from '../../utils/date';
+import { formatDateOnly, formatTimeInTZ, getTodayDateOnly } from '../../utils/format';
+import { extractDateOnly } from '../../utils/date';
 import { errorHandler } from '../../utils/errorHandler';
 import { useAuth } from '../../hooks/useAuth'; 
 import { businessService, reservationService } from '../../services';
@@ -497,7 +498,7 @@ export default function BusinessReservations() {
 
     if (!backendStatus && filterParam) {
       if (filterParam === 'today') {
-        const today = new Date().toLocaleDateString('en-CA');
+        const today = getTodayDateOnly();
         s = s || today;
         e = e || today;
       } else if (isReservationStatus(normalizeStatus(filterParam))) {
@@ -530,7 +531,7 @@ export default function BusinessReservations() {
 
         if (!backendStatus && filterParam) {
           if (filterParam === 'today') {
-            const today = new Date().toLocaleDateString('en-CA');
+            const today = getTodayDateOnly();
             s = s || today;
             e = e || today;
           } else if (isReservationStatus(normalizeStatus(filterParam))) {
@@ -557,72 +558,28 @@ export default function BusinessReservations() {
     return <Navigate to="/" />;
   }
 
-  const extractDate = (dateTimeString: string) => {
-    try {
-      if (dateTimeString.includes('T')) {
-        const datePart = dateTimeString.split('T')[0];
-        const [year, month, day] = datePart.split('-');
-        return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('es-ES', {
-          weekday: 'short',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit'
-        });
-      }
-      
-      if (dateTimeString.match(/^\d{4}-\d{2}-\d{2}$/)) {
-        const [year, month, day] = dateTimeString.split('-');
-        return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('es-ES', {
-          weekday: 'short',
-          year: 'numeric', 
-          month: '2-digit',
-          day: '2-digit'
-        });
-      }
-      
-      const date = new Date(dateTimeString);
-      
-      const utcDate = new Date(date.getTime() + date.getTimezoneOffset() * 60000);
-      
-      return utcDate.toLocaleDateString('es-ES', {
-        weekday: 'short',
-        year: 'numeric',
-        month: '2-digit', 
-        day: '2-digit'
-      });
-      
-    } catch {
-      return dateTimeString || 'Fecha inválida';
-    }
-  };
+  const extractDate = (value: string) =>
+    formatDateOnly(value, {
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }) || 'Fecha inválida';
 
-  const extractTime = (timeString: string) => {
-    if (timeString && timeString.includes(':')) {
-      const timeParts = timeString.split(':');
-      if (timeParts.length >= 2) {
-        return `${timeParts[0]}:${timeParts[1]}`;
-      }
-    }
-    
-    const date = new Date(timeString);
-    if (!isNaN(date.getTime())) {
-      return date.toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    }
-    
-    return timeString || 'Hora no disponible';
+  const extractTime = (value: string) => {
+    if (!value) return 'Hora no disponible';
+    if (value.includes('T')) return formatTimeInTZ(value);
+    return value.slice(0, 5);
   };
 
   const getStats = () => {
-    const today = new Date().toDateString();
+    const today = getTodayDateOnly();
     const countByStatus = (status: ReservationStatus) =>
       reservations.filter(res => res.status === status).length;
     return {
       total: reservations.length,
-      today: reservations.filter(res => 
-        parseLocalDate(res.ReservationDate).toDateString() === today
+      today: reservations.filter(res =>
+        extractDateOnly(res.ReservationDate) === today
       ).length,
       pending: countByStatus(RESERVATION_STATUS.PENDING_PAYMENT),
       confirmed: countByStatus(RESERVATION_STATUS.CONFIRMED),

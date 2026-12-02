@@ -5,6 +5,7 @@ import { useOutletContext, useParams, Navigate } from 'react-router';
 import '../../static/css/MybusinessDetail.css'
 import { useAuth } from '../../hooks/useAuth';
 import { errorHandler } from '../../utils/errorHandler';
+import { formatDateInTZ } from '../../utils/format';
 import { pitchService } from '../../services';
 
 export default function BusinessPitchDetail() {
@@ -148,13 +149,13 @@ export default function BusinessPitchDetail() {
                         {data.createdAt && (
                             <div className="detail-item">
                                 <label>Creado</label>
-                                <span>{new Date(data.createdAt).toLocaleDateString()}</span>
+                                <span>{formatDateInTZ(data.createdAt)}</span>
                             </div>
                         )}
                         {data.updatedAt && (
                             <div className="detail-item">
                                 <label>Actualizado</label>
-                                <span>{new Date(data.updatedAt).toLocaleDateString()}</span>
+                                <span>{formatDateInTZ(data.updatedAt)}</span>
                             </div>
                         )}
                         {data.driveFileId && (

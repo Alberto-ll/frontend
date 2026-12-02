@@ -6,6 +6,8 @@ import AdminPageHeader from '../../../components/admin/AdminPageHeader';
 import ErrorBanner from '../../../components/admin/ErrorBanner';
 import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import { errorHandler } from '../../../utils/errorHandler';
+import { getTodayDateOnly } from '../../../utils/format';
+import { extractDateOnly } from '../../../utils/date';
 import { couponService } from '../../../services';
 import '../../../static/css/adminUi.css';
 
@@ -33,10 +35,10 @@ export default function CouponUpdate() {
     if (!dateStr) return '';
     try {
       const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return dateStr.slice(0, 10);
-      return d.toISOString().split('T')[0];
+      if (isNaN(d.getTime())) return extractDateOnly(dateStr);
+      return extractDateOnly(d.toISOString());
     } catch {
-      return dateStr.slice(0, 10);
+      return extractDateOnly(dateStr);
     }
   };
 
@@ -122,17 +124,14 @@ export default function CouponUpdate() {
   const getStatusBadge = () => {
     if (!coupon) return null;
 
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    const expiringDate = new Date(formData.expiringDate);
-    expiringDate.setHours(0, 0, 0, 0);
+    const today = getTodayDateOnly();
 
     if (formData.status === 'expirado') {
       return <span className="admin-badge admin-badge--danger">Expirado</span>;
     }
 
     if (formData.status === 'activo') {
-      if (expiringDate < now) {
+      if (formData.expiringDate && formData.expiringDate < today) {
         return <span className="admin-badge admin-badge--warning">Por expirar</span>;
       }
       return <span className="admin-badge admin-badge--success">Activo</span>;
@@ -157,14 +156,8 @@ export default function CouponUpdate() {
       return 'La fecha de vencimiento es obligatoria';
     }
 
-    const selectedDate = new Date(formData.expiringDate);
-    selectedDate.setHours(0, 0, 0, 0);
-
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-
     // Si la fecha es en el pasado
-    if (selectedDate < now) {
+    if (formData.expiringDate < getTodayDateOnly()) {
       // Permitir solo si el cupón ya está expirado
       if (coupon?.status !== 'expirado' && formData.status !== 'expirado') {
         return 'No se puede establecer una fecha en el pasado para un cupón activo';

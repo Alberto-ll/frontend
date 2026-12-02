@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router';
 import { FaMapMarkerAlt, FaClock, FaPercent, FaArrowRight } from 'react-icons/fa';
 import type { BusinessData } from '../../types/businessType';
+import { getTodayDateOnly, getWeekdayIndexInTZ } from '../../utils/format';
 import StarRating from '../StarRating';
 
 interface BusinessCardProps {
@@ -16,7 +17,7 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({ business }) => {
     if (!business.schedule || business.schedule.length === 0) {
       return null;
     }
-    const jsDay = new Date().getDay(); // 0: Domingo, 1: Lunes, ..., 6: Sábado
+    const jsDay = getWeekdayIndexInTZ(getTodayDateOnly()); // 0: Domingo, 1: Lunes, ..., 6: Sábado
     const scheduleDay = jsDay === 0 ? 7 : jsDay;
     const todaySchedule = business.schedule.find(s => s.day === scheduleDay);
 

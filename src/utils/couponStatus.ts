@@ -1,10 +1,10 @@
 import type { Coupon } from '../types/couponType';
+import { getTodayDateOnly, daysDiffDateOnly, extractDateOnly } from './date';
 
 // Reglas de presentación compartidas entre la lista y el detalle de cupones.
 // Mantener aquí la lógica de estado/vencimiento evita divergencias visuales.
 
 export const EXPIRING_SOON_DAYS = 7;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export type WelcomeState = 'activo' | 'por-expirar' | 'expirado';
 
@@ -20,9 +20,10 @@ export const WELCOME_STATE_META: Record<WelcomeState, WelcomeStateMeta> = {
 };
 
 export type ExpiryInfo = {
-  date: Date | null;
-  expired: boolean;
+  status: 'valid' | 'expiring_soon' | 'expired';
   daysLeft: number | null;
+  expiringDay: string | null;
+  expired: boolean;
 };
 
 export type StatusInfo = {
@@ -31,27 +32,57 @@ export type StatusInfo = {
   color: string;
 };
 
-export function parseExpiringDate(value?: string): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+/**
+ * Normaliza el vencimiento a date-only (YYYY-MM-DD).
+ * El backend puede enviar 'YYYY-MM-DD' o un ISO completo; ambos casos se
+ * reducen a la parte de fecha sin instanciar Date, evitando el corrimiento
+ * de día en zonas con offset negativo.
+ */
+export function parseExpiringDate(value?: string | null): string | null {
+  if (value == null) return null;
+  return extractDateOnly(value);
 }
 
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
+export function getExpiryInfo(
+  expiringDate: string | undefined,
+  today: string = getTodayDateOnly()
+): ExpiryInfo {
+  if (!expiringDate) {
+    return {
+      status: 'expired',
+      daysLeft: null,
+      expiringDay: null,
+      expired: true,
+    };
+  }
 
-export function getExpiryInfo(value: string | undefined, now: Date): ExpiryInfo {
-  const date = parseExpiringDate(value);
-  if (!date) return { date: null, expired: false, daysLeft: null };
+  const expiringDay = extractDateOnly(expiringDate);
+  const daysLeft = daysDiffDateOnly(today, expiringDay);
 
-  // El cupón es válido hasta el final del día de vencimiento (mismo criterio
-  // que el backend). Se comparan días calendario para evitar desfases por DST.
-  const daysLeft = Math.round(
-    (startOfDay(date).getTime() - startOfDay(now).getTime()) / MS_PER_DAY
-  );
+  if (daysLeft < 0) {
+    return {
+      status: 'expired',
+      daysLeft,
+      expiringDay,
+      expired: true,
+    };
+  }
 
-  return { date, expired: daysLeft < 0, daysLeft };
+  if (daysLeft <= 3) {
+    return {
+      status: 'expiring_soon',
+      daysLeft,
+      expiringDay,
+      expired: false,
+    };
+  }
+
+  return {
+    status: 'valid',
+    daysLeft,
+    expiringDay,
+    expired: false,
+  };
 }
 
 export function isWelcomeCoupon(coupon: Coupon): boolean {
@@ -60,10 +91,10 @@ export function isWelcomeCoupon(coupon: Coupon): boolean {
 
 export function getWelcomeState(
   coupon: Coupon,
-  activeWelcomeId: number | null,
-  now: Date
+  activeWelcomeId?: number | null
 ): WelcomeState {
-  const { expired, daysLeft } = getExpiryInfo(coupon.expiringDate, now);
+  const today = getTodayDateOnly();
+  const { expired, daysLeft } = getExpiryInfo(coupon.expiringDate, today);
   const normalizedStatus = (coupon.status ?? '').trim().toLowerCase();
   const statusExpired = normalizedStatus === 'expirado' || normalizedStatus === 'expired';
   const statusActive = normalizedStatus === 'activo' || normalizedStatus === 'active';
@@ -79,10 +110,11 @@ export function getWelcomeState(
   return 'activo';
 }
 
-export function getStatusInfo(coupon: Coupon, now: Date): StatusInfo {
+export function getStatusInfo(coupon: Coupon): StatusInfo {
+  const today = getTodayDateOnly();
   const rawStatus = (coupon.status ?? '').trim();
   const normalizedStatus = rawStatus.toLowerCase();
-  const { expired, daysLeft } = getExpiryInfo(coupon.expiringDate, now);
+  const { expired, daysLeft } = getExpiryInfo(coupon.expiringDate, today);
   const statusExpired = normalizedStatus === 'expirado' || normalizedStatus === 'expired';
   const statusActive = normalizedStatus === 'activo' || normalizedStatus === 'active';
 

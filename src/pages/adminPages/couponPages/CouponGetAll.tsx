@@ -11,6 +11,7 @@ import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import StatCard from '../../../components/admin/StatCard';
 import { couponService } from '../../../services';
 import { errorHandler } from '../../../utils/errorHandler';
+import { formatDateOnly } from '../../../utils/format';
 import {
   WELCOME_STATE_META,
   getExpiryHint,
@@ -30,8 +31,8 @@ import type { WelcomeState } from '../../../utils/couponStatus';
  *  1 → otros cupones activos
  *  2 → cupones expirados o no vigentes
  */
-function getCouponGroup(coupon: Coupon, now: Date): number {
-  const { expired } = getExpiryInfo(coupon.expiringDate, now);
+function getCouponGroup(coupon: Coupon): number {
+  const { expired } = getExpiryInfo(coupon.expiringDate);
   const normalizedStatus = (coupon.status ?? '').trim().toLowerCase();
   const statusActive = normalizedStatus === 'activo' || normalizedStatus === 'active';
 
@@ -42,21 +43,6 @@ function getCouponGroup(coupon: Coupon, now: Date): number {
 function formatDiscount(discount: number): string {
   if (discount === undefined || discount === null) return '0%';
   return `${discount}%`;
-}
-
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return 'Sin fecha';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('es-ES', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  } catch {
-    return dateStr;
-  }
 }
 
 function WelcomeBadge({ state }: { state: WelcomeState }) {
@@ -81,21 +67,19 @@ function WelcomeBadge({ state }: { state: WelcomeState }) {
 function CouponTypeBadge({
   coupon,
   activeWelcomeId,
-  now
 }: {
   coupon: Coupon;
   activeWelcomeId: number | null;
-  now: Date;
 }) {
   if (!isWelcomeCoupon(coupon)) {
     return <span className="admin-badge admin-badge--neutral">Cupón Normal</span>;
   }
 
-  return <WelcomeBadge state={getWelcomeState(coupon, activeWelcomeId, now)} />;
+  return <WelcomeBadge state={getWelcomeState(coupon, activeWelcomeId)} />;
 }
 
-function StatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
-  const { label, background, color } = getStatusInfo(coupon, now);
+function StatusBadge({ coupon }: { coupon: Coupon }) {
+  const { label, background, color } = getStatusInfo(coupon);
 
   return (
     <span className="admin-badge" style={{ backgroundColor: background, color }}>
@@ -104,13 +88,19 @@ function StatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
   );
 }
 
-function ExpiryCell({ coupon, now }: { coupon: Coupon; now: Date }) {
-  const { date, expired, daysLeft } = getExpiryInfo(coupon.expiringDate, now);
-  const hint = getExpiryHint(expired, daysLeft, Boolean(date));
+function ExpiryCell({ coupon }: { coupon: Coupon }) {
+  const { expiringDay, expired, daysLeft } = getExpiryInfo(coupon.expiringDate);
+  const hint = getExpiryHint(expired, daysLeft, Boolean(expiringDay));
 
   return (
     <div className="admin-expiry">
-      <span className="admin-expiry__date">{formatDate(coupon.expiringDate)}</span>
+      <span className="admin-expiry__date">
+        {formatDateOnly(coupon.expiringDate, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }) || 'Sin fecha'}
+      </span>
       {hint && (
         <span
           className={`admin-expiry__hint ${
@@ -194,22 +184,20 @@ export default function CouponGetAll() {
     setCouponToDelete(null);
   };
 
-  const now = new Date();
-
   // Orden: bienvenida activa → otros activos → expirados/no vigentes.
   // Dentro de cada grupo, por fecha de vencimiento ascendente.
   const sortedCoupons = [...coupons].sort((a, b) => {
-    const groupDiff = getCouponGroup(a, now) - getCouponGroup(b, now);
+    const groupDiff = getCouponGroup(a) - getCouponGroup(b);
     if (groupDiff !== 0) return groupDiff;
 
-    const aTime = parseExpiringDate(a.expiringDate)?.getTime() ?? Number.POSITIVE_INFINITY;
-    const bTime = parseExpiringDate(b.expiringDate)?.getTime() ?? Number.POSITIVE_INFINITY;
-    if (aTime !== bTime) return aTime - bTime;
+    const aDay = parseExpiringDate(a.expiringDate) || '9999-12-31';
+    const bDay = parseExpiringDate(b.expiringDate) || '9999-12-31';
+    if (aDay !== bDay) return aDay < bDay ? -1 : 1;
 
     return a.id - b.id;
   });
 
-  const activeCount = coupons.filter((coupon) => getCouponGroup(coupon, now) < 2).length;
+  const activeCount = coupons.filter((coupon) => getCouponGroup(coupon) < 2).length;
 
   const columns: AdminTableColumn<Coupon>[] = [
     {
@@ -223,7 +211,7 @@ export default function CouponGetAll() {
       key: 'type',
       header: 'Tipo',
       render: (coupon) => (
-        <CouponTypeBadge coupon={coupon} activeWelcomeId={activeWelcomeId} now={now} />
+        <CouponTypeBadge coupon={coupon} activeWelcomeId={activeWelcomeId} />
       ),
     },
     {
@@ -235,12 +223,12 @@ export default function CouponGetAll() {
     {
       key: 'status',
       header: 'Estado',
-      render: (coupon) => <StatusBadge coupon={coupon} now={now} />,
+      render: (coupon) => <StatusBadge coupon={coupon} />,
     },
     {
       key: 'expiringDate',
       header: 'Vencimiento',
-      render: (coupon) => <ExpiryCell coupon={coupon} now={now} />,
+      render: (coupon) => <ExpiryCell coupon={coupon} />,
     },
     {
       key: 'actions',

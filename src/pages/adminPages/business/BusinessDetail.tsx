@@ -11,6 +11,7 @@ import {
   userService,
 } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
+import { formatDateTimeInTZ } from "../../../utils/format";
 import StarRating from "../../../components/StarRating";
 import type { Locality } from "../../../types/localityType";
 import type { User } from "../../../types/userType";
@@ -159,18 +160,6 @@ const BusinessDetail = () => {
     return `${(percentage * 100).toFixed(1)}%`;
   };
 
-  const formatDate = (dateString?: Date | string) => {
-    if (!dateString) return "No activado";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("es-ES", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
   return (
     <div className="admin-page">
       <DeleteConfirm
@@ -281,7 +270,9 @@ const BusinessDetail = () => {
 
             <div className="admin-detail-row">
               <span className="admin-detail-label">Fecha de Activación</span>
-              <span className="admin-detail-value">{formatDate(business.activatedAt)}</span>
+              <span className="admin-detail-value">
+                {business.activatedAt ? formatDateTimeInTZ(business.activatedAt) : ""}
+              </span>
             </div>
 
             <div className="admin-detail-row admin-detail-row--full">

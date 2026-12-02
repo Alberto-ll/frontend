@@ -4,7 +4,7 @@ import { useOutletContext } from 'react-router';
 import { useNavigate } from 'react-router-dom';
 import type { Reservation } from '../../types/reservationType';
 import { paymentService } from '../../services';
-import { parseLocalDate } from '../../utils/date';
+import { formatDateOnly } from '../../utils/format';
 import { paymentErrorMessage } from '../../utils/paymentError';
 import StarRating from '../StarRating';
 import '../../static/css/components/ReservationCard.css';
@@ -48,18 +48,6 @@ const STATUS_CLASSES: Record<string, string> = {
 };
 
 const CANCELLABLE_STATUSES = ['pendiente_pago', 'pendiente', 'confirmada', 'listo_pagar', 'en curso'];
-
-const formatDate = (iso: string): string => {
-  const date = parseLocalDate(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString('es-AR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-};
-
-const formatTime = (time: string): string => time.length >= 5 ? time.slice(0, 5) : time;
 
 const formatCountdown = (ms: number): string => {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -199,11 +187,17 @@ const ReservationCard: React.FC<ReservationCardProps> = ({
         </div>
         <div className="reservation-detail-row">
           <FaCalendarAlt className="reservation-detail-icon" size={14} />
-          <span className="reservation-detail-text">{formatDate(reservation.ReservationDate)}</span>
+          <span className="reservation-detail-text">
+            {formatDateOnly(reservation.ReservationDate, {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })}
+          </span>
         </div>
         <div className="reservation-detail-row">
           <FaClock className="reservation-detail-icon" size={14} />
-          <span className="reservation-detail-text">{formatTime(reservation.ReservationTime)}</span>
+          <span className="reservation-detail-text">{reservation.ReservationTime.slice(0, 5)}</span>
         </div>
         {status === 'pendiente_pago' && (
           <div className={`reservation-hold ${holdExpired ? 'reservation-hold--expired' : ''}`}>

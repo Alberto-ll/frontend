@@ -11,6 +11,7 @@ import ErrorBanner from '../../../components/admin/ErrorBanner';
 import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import StatCard from '../../../components/admin/StatCard';
 import { errorHandler } from '../../../utils/errorHandler';
+import { formatDateInTZ } from '../../../utils/format';
 import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { User } from '../../../types/userType';
 
@@ -129,7 +130,7 @@ const UserGetAll = () => {
       key: 'createdAt',
       header: 'Registro',
       render: (user) =>
-        user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-ES') : 'N/A',
+        user.createdAt ? formatDateInTZ(user.createdAt) : 'N/A',
     },
     {
       key: 'actions',

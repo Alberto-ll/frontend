@@ -7,7 +7,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { pitchService, reservationService, paymentService, userCouponService } from '../../services';
 import type { UserCoupon } from '../../types/couponType';
 import { errorHandler } from '../../utils/errorHandler';
-import { parseLocalDate } from '../../utils/date';
+import { formatDateOnly, getTodayDateOnly, getWeekdayIndexInTZ } from '../../utils/format';
+import { extractDateOnly } from '../../utils/date';
 import { resolvePaymentError } from '../../utils/paymentError';
 
 // Verificación del pago de la seña mediante polling contra /check, que
@@ -142,8 +143,7 @@ export default function ReservePitchPageMakeReservation() {
 
   const getScheduleForDate = useCallback((schedule: ScheduleItem[] | undefined, dateStr: string): { open: string; close: string } | null => {
     if (!schedule || schedule.length !== 7 || !dateStr) return null;
-    const date = new Date(dateStr + 'T00:00:00');
-    const jsDay = date.getDay(); // 0=dom, 1=lun, ..., 6=sab
+    const jsDay = getWeekdayIndexInTZ(dateStr); // 0=dom, 1=lun, ..., 6=sab
     const scheduleDay = jsDay === 0 ? 7 : jsDay; // 1=lun, 7=dom
     const daySchedule = schedule.find(s => s.day === scheduleDay);
     if (!daySchedule || daySchedule.open === null || daySchedule.close === null) return null;
@@ -209,10 +209,6 @@ export default function ReservePitchPageMakeReservation() {
     return slots;
   }, []);
 
-  const formatDate = (date: Date): string => {
-    return date.toISOString().split('T')[0];
-  };
-
   const isTimeSlotAvailable = useCallback((selectedDate: string, time: string): boolean => {
     if (!selectedDate || !time) {
       return true;
@@ -223,8 +219,7 @@ export default function ReservePitchPageMakeReservation() {
     }
 
     const isOccupied = occupiedSlots.some(slot => {
-      const slotDate = new Date(slot.ReservationDate);
-      const formattedSlotDate = formatDate(slotDate);
+      const formattedSlotDate = extractDateOnly(slot.ReservationDate);
       
       let slotTime = slot.ReservationTime;
       
@@ -770,8 +765,7 @@ export default function ReservePitchPageMakeReservation() {
 
     return occupiedSlots
       .filter(slot => {
-        const slotDate = new Date(slot.ReservationDate);
-        return formatDate(slotDate) === date;
+        return extractDateOnly(slot.ReservationDate) === date;
       })
       .map(slot => {
         const slotTime = slot.ReservationTime;
@@ -781,16 +775,6 @@ export default function ReservePitchPageMakeReservation() {
   }, [date, occupiedSlots]);
 
   const busyTimes = getBusyTimesForSelectedDate();
-
-  const formatSpanishDate = (dateString: string): string => {
-    const date = parseLocalDate(dateString);
-    return date.toLocaleDateString('es-ES', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
 
   // Tras restaurar el hold desde sessionStorage, esperar a que la cancha
   // termine de cargar para no mostrar el resumen incompleto.
@@ -897,7 +881,7 @@ export default function ReservePitchPageMakeReservation() {
             {holdDate && (
               <div className="summary-item">
                 <span>Fecha:</span>
-                <strong>{formatSpanishDate(holdDate)}</strong>
+                <strong>{formatDateOnly(holdDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
               </div>
             )}
             {holdTime && (
@@ -1231,7 +1215,7 @@ export default function ReservePitchPageMakeReservation() {
                 value={date} 
                 onChange={(e) => setDate(e.target.value)} 
                 className="form-input"
-                min={new Date().toLocaleDateString('en-CA')}
+                min={getTodayDateOnly()}
                 required 
               />
             </div>
@@ -1311,7 +1295,7 @@ export default function ReservePitchPageMakeReservation() {
               <div className="busy-times-warning">
                 <div className="warning-header">
                   <span className="warning-icon">.</span>
-                  <strong>Horarios ocupados para el {formatSpanishDate(date)}:</strong>
+                  <strong>Horarios ocupados para el {formatDateOnly(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}:</strong>
                 </div>
                 <div className="busy-times-list">
                   {busyTimes.map((busyTime, index) => (
@@ -1337,7 +1321,7 @@ export default function ReservePitchPageMakeReservation() {
                   <strong>Negocio cerrado este día</strong>
                 </div>
                 <p style={{color: '#600', margin: '5px 0'}}>
-                  Lo sentimos, el negocio no abre los {formatSpanishDate(date).split(',')[0]}.
+                  Lo sentimos, el negocio no abre los {formatDateOnly(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).split(',')[0]}.
                   Por favor selecciona otro día para realizar tu reserva.
                 </p>
               </div>
@@ -1366,7 +1350,7 @@ export default function ReservePitchPageMakeReservation() {
               <div className="available-times-info">
                 <div className="info-header">
                   <span className="info-icon">.</span>
-                  <strong>Todos los horarios disponibles para el {formatSpanishDate(date)}!</strong>
+                  <strong>Todos los horarios disponibles para el {formatDateOnly(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}!</strong>
                 </div>
                 <p className="info-text">Puedes seleccionar cualquier horario para este día.</p>
               </div>
@@ -1457,7 +1441,7 @@ export default function ReservePitchPageMakeReservation() {
                 <>
                   <div className="summary-item">
                     <span>Fecha seleccionada:</span>
-                    <strong>{formatSpanishDate(date)}</strong>
+                    <strong>{formatDateOnly(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
                   </div>
                   <div className="summary-item">
                     <span>Horario seleccionado:</span>

@@ -7,6 +7,7 @@ import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
 import { couponService, userCouponService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
+import { formatDateOnly } from "../../../utils/format";
 import {
   WELCOME_STATE_META,
   getExpiryInfo,
@@ -22,32 +23,16 @@ function formatDiscount(discount?: number): string {
   return `${discount}%`;
 }
 
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return "Sin fecha";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("es-ES", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
 /**
  * Indicador relativo de vencimiento para la vista de detalle.
  * A diferencia de la lista (que solo muestra el aviso cuando está por
  * expirar), aquí siempre se indica la distancia respecto de hoy.
  */
 function getRelativeExpiry(
-  expiringDate: string | undefined,
-  now: Date
+  expiringDate: string | undefined
 ): { text: string; tone: "expired" | "soon" | "neutral" } | null {
-  const { date, expired, daysLeft } = getExpiryInfo(expiringDate, now);
-  if (!date || daysLeft === null) return null;
+  const { expiringDay, expired, daysLeft } = getExpiryInfo(expiringDate);
+  if (!expiringDay || daysLeft === null) return null;
 
   if (expired) {
     const days = Math.abs(daysLeft);
@@ -67,17 +52,15 @@ function getRelativeExpiry(
 function CouponTypeBadge({
   coupon,
   activeWelcomeId,
-  now,
 }: {
   coupon: Coupon;
   activeWelcomeId: number | null;
-  now: Date;
 }) {
   if (!isWelcomeCoupon(coupon)) {
     return <span className="admin-badge admin-badge--neutral">Cupón Normal</span>;
   }
 
-  const meta = WELCOME_STATE_META[getWelcomeState(coupon, activeWelcomeId, now)];
+  const meta = WELCOME_STATE_META[getWelcomeState(coupon, activeWelcomeId)];
 
   return (
     <span className="admin-badge admin-badge--welcome">
@@ -95,8 +78,8 @@ function CouponTypeBadge({
   );
 }
 
-function CouponStatusBadge({ coupon, now }: { coupon: Coupon; now: Date }) {
-  const { label, background, color } = getStatusInfo(coupon, now);
+function CouponStatusBadge({ coupon }: { coupon: Coupon }) {
+  const { label, background, color } = getStatusInfo(coupon);
 
   return (
     <span
@@ -251,10 +234,9 @@ export default function CouponGetOne() {
     );
   }
 
-  const now = new Date();
   const welcome = coupon ? isWelcomeCoupon(coupon) : false;
   const isActiveWelcome = coupon !== null && activeWelcomeId !== null && coupon.id === activeWelcomeId;
-  const relativeExpiry = coupon ? getRelativeExpiry(coupon.expiringDate, now) : null;
+  const relativeExpiry = coupon ? getRelativeExpiry(coupon.expiringDate) : null;
 
   return (
     <div className="admin-page">
@@ -314,7 +296,6 @@ export default function CouponGetOne() {
                   <CouponTypeBadge
                     coupon={coupon}
                     activeWelcomeId={activeWelcomeId}
-                    now={now}
                   />
                 </span>
               </div>
@@ -327,7 +308,7 @@ export default function CouponGetOne() {
               <div className="admin-detail-row">
                 <span className="admin-detail-label">Estado</span>
                 <span>
-                  <CouponStatusBadge coupon={coupon} now={now} />
+                  <CouponStatusBadge coupon={coupon} />
                 </span>
               </div>
 
@@ -335,7 +316,11 @@ export default function CouponGetOne() {
                 <span className="admin-detail-label">Fecha de Vencimiento</span>
                 <div className="admin-expiry">
                   <span className="admin-expiry__date">
-                    {formatDate(coupon.expiringDate)}
+                    {formatDateOnly(coupon.expiringDate, {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    }) || 'Sin fecha'}
                   </span>
                   {relativeExpiry && (
                     <span

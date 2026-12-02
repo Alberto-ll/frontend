@@ -5,6 +5,7 @@ import { FaStar, FaTimes } from "react-icons/fa";
 import type { BusinessData } from "../../../types/businessType";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader";
 import { errorHandler } from "../../../utils/errorHandler";
+import { formatDateInTZ } from "../../../utils/format";
 import { pitchService, businessService } from "../../../services";
 import "../../../static/css/adminUi.css";
 
@@ -326,7 +327,7 @@ export default function PitchAdd() {
                         "Sin imagen"
                       )}
                     </td>
-                    <td>{new Date(data.createdAt).toLocaleDateString()}</td>
+                    <td>{formatDateInTZ(data.createdAt)}</td>
                   </tr>
                 </tbody>
               </table>

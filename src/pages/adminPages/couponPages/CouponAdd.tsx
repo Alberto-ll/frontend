@@ -7,6 +7,7 @@ import ErrorBanner from "../../../components/admin/ErrorBanner";
 import "../../../static/css/adminUi.css";
 import "../../../static/css/coupons/couponAdd.css";
 import { errorHandler } from "../../../utils/errorHandler";
+import { formatDateOnly } from "../../../utils/format";
 import { getStatusInfo } from "../../../utils/couponStatus";
 import { couponService } from "../../../services";
 
@@ -53,26 +54,6 @@ function parseConflictDetails(error: unknown): WelcomeInfo {
   };
 }
 
-// Las fechas del cupón llegan como ISO ("2026-12-01T00:00:00.000Z") o como
-// "YYYY-MM-DD". Se usa la parte de fecha para evitar corrimientos por zona
-// horaria (UTC vs local) al mostrarla.
-function formatDate(value?: string): string {
-  if (!value) return "Sin fecha";
-
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  const date = match
-    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-    : new Date(value);
-
-  if (Number.isNaN(date.getTime())) return value;
-
-  return date.toLocaleDateString("es-ES", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
 function WelcomeCouponPanel({
   info,
   variant,
@@ -80,7 +61,7 @@ function WelcomeCouponPanel({
   info: WelcomeInfo;
   variant: "info" | "conflict";
 }) {
-  const status = info.coupon ? getStatusInfo(info.coupon, new Date()) : null;
+  const status = info.coupon ? getStatusInfo(info.coupon) : null;
   const isConflict = variant === "conflict";
 
   return (
@@ -122,7 +103,13 @@ function WelcomeCouponPanel({
         <div className="coupon-welcome-detail">
           <span className="coupon-welcome-detail-label">Vencimiento</span>
           <span className="coupon-welcome-detail-value">
-            {info.expiringDate ? formatDate(info.expiringDate) : "No disponible"}
+            {info.expiringDate
+              ? formatDateOnly(info.expiringDate, {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })
+              : "No disponible"}
           </span>
         </div>
       </div>

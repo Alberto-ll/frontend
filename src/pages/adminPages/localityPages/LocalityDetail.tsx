@@ -7,6 +7,7 @@ import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
 import { localityService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
+import { formatDateTimeInTZ } from "../../../utils/format";
 import type { Locality } from "../../../types/localityType";
 import "../../../static/css/adminUi.css";
 
@@ -147,9 +148,7 @@ const LocalityDetail = () => {
             <div className="admin-detail-row">
               <span className="admin-detail-label">Fecha de Creación</span>
               <span className="admin-detail-value">
-                {locality.createdAt
-                  ? new Date(locality.createdAt).toLocaleString()
-                  : "N/A"}
+                {locality.createdAt ? formatDateTimeInTZ(locality.createdAt) : "N/A"}
               </span>
             </div>
 
@@ -157,7 +156,7 @@ const LocalityDetail = () => {
               <span className="admin-detail-label">Última Actualización</span>
               <span className="admin-detail-value">
                 {locality.updatedAt
-                  ? new Date(locality.updatedAt).toLocaleString()
+                  ? formatDateTimeInTZ(locality.updatedAt)
                   : "Sin actualizaciones"}
               </span>
             </div>

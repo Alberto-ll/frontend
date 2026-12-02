@@ -9,6 +9,8 @@ import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
 import DeleteConfirm from "../../../components/DeleteConfirm";
 import { couponService, userCouponService, userService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
+import { formatDateOnly, formatDateTimeInTZ, getTodayDateOnly } from "../../../utils/format";
+import { extractDateOnly } from "../../../utils/date";
 import type { AdminTableColumn } from "../../../components/admin/AdminTable";
 import type { Coupon, UserCoupon } from "../../../types/couponType";
 import type { User } from "../../../types/userType";
@@ -51,53 +53,26 @@ const USER_COUPON_STATUS_META: Record<
   expired: { label: "Expirado", className: "admin-badge--danger" },
 };
 
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return "Sin fecha";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("es-ES", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function formatDateTime(dateStr?: string): string {
-  if (!dateStr) return "Sin fecha";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleString("es-ES", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function formatDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 /**
  * Un cupón es asignable si está activo y vigente con el mismo criterio que el
  * backend (`validar()`): es válido durante todo el día de vencimiento inclusive,
  * por lo que un cupón que vence hoy sigue siendo asignable.
  *
  * `expiringDate` llega como ISO date-only (`YYYY-MM-DDT00:00:00.000Z`), así que
- * se compara su día calendario (`YYYY-MM-DD`) contra el día local actual. No se
- * usa el Date parseado porque en America/Argentina/Buenos_Aires la medianoche
- * UTC cae el día anterior a las 21:00.
+ * se compara su día calendario (`YYYY-MM-DD`) contra el día actual. No se usa el
+ * Date parseado porque en America/Argentina/Buenos_Aires la medianoche UTC cae
+ * el día anterior a las 21:00.
  */
-function isAssignableCoupon(coupon: Coupon, now: Date): boolean {
+function isAssignableCoupon(
+  coupon: Coupon,
+  today: string = getTodayDateOnly()
+): boolean {
   const status = (coupon.status ?? "").trim().toLowerCase();
   const isActive = status === "activo" || status === "active";
-  const expiryDay = (coupon.expiringDate ?? "").slice(0, 10);
+  if (!coupon.expiringDate) return false;
+  const expiryDay = extractDateOnly(coupon.expiringDate);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDay)) return false;
-  return isActive && expiryDay >= formatDayKey(now);
+  return isActive && expiryDay >= today;
 }
 
 function UserCouponStatusBadge({ status }: { status: string }) {
@@ -247,11 +222,10 @@ const UserDetail = () => {
       .filter((couponId): couponId is number => typeof couponId === "number"),
   );
 
-  const now = new Date();
   const availableCoupons = coupons
     .filter(
       (coupon) =>
-        isAssignableCoupon(coupon, now) && !assignedCouponIds.has(coupon.id),
+        isAssignableCoupon(coupon) && !assignedCouponIds.has(coupon.id),
     )
     .sort(
       (a, b) =>
@@ -278,11 +252,10 @@ const UserDetail = () => {
           .map((uc) => uc.coupon?.id)
           .filter((couponId): couponId is number => typeof couponId === "number"),
       );
-      const current = new Date();
       const firstAvailable = list
         .filter(
           (coupon) =>
-            isAssignableCoupon(coupon, current) && !assignedIds.has(coupon.id),
+            isAssignableCoupon(coupon) && !assignedIds.has(coupon.id),
         )
         .sort(
           (a, b) =>
@@ -399,7 +372,11 @@ const UserDetail = () => {
           {userCoupon.coupon && (
             <span className="admin-expiry__hint">
               Descuento del cupón: {userCoupon.coupon.discount}% · vence{" "}
-              {formatDate(userCoupon.coupon.expiringDate)}
+              {formatDateOnly(userCoupon.coupon.expiringDate, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }) || "Sin fecha"}
             </span>
           )}
         </div>
@@ -425,7 +402,7 @@ const UserDetail = () => {
     {
       key: "assignedAt",
       header: "Fecha Asignación",
-      render: (userCoupon) => formatDateTime(userCoupon.assignedAt),
+      render: (userCoupon) => formatDateTimeInTZ(userCoupon.assignedAt) || "Sin fecha",
     },
     {
       key: "actions",
@@ -540,18 +517,14 @@ const UserDetail = () => {
               <div className="admin-detail-row">
                 <span className="admin-detail-label">Fecha de Registro</span>
                 <span className="admin-detail-value">
-                  {user.createdAt
-                    ? new Date(user.createdAt).toLocaleString()
-                    : "N/A"}
+                  {formatDateTimeInTZ(user.createdAt) || "N/A"}
                 </span>
               </div>
 
               <div className="admin-detail-row">
                 <span className="admin-detail-label">Última Actualización</span>
                 <span className="admin-detail-value">
-                  {user.updatedAt
-                    ? new Date(user.updatedAt).toLocaleString()
-                    : "Sin actualizaciones"}
+                  {formatDateTimeInTZ(user.updatedAt) || "Sin actualizaciones"}
                 </span>
               </div>
             </div>
@@ -668,7 +641,11 @@ const UserDetail = () => {
                       {availableCoupons.map((coupon) => (
                         <option key={coupon.id} value={coupon.id}>
                           Cupón #{coupon.id} — {coupon.discount}% — vence{" "}
-                          {formatDate(coupon.expiringDate)}
+                          {formatDateOnly(coupon.expiringDate, {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          }) || "Sin fecha"}
                         </option>
                       ))}
                     </select>
@@ -691,7 +668,13 @@ const UserDetail = () => {
                             </span>
                             <span>
                               Vence:{" "}
-                              <strong>{formatDate(selected.expiringDate)}</strong>
+                              <strong>
+                                {formatDateOnly(selected.expiringDate, {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                }) || "Sin fecha"}
+                              </strong>
                             </span>
                             {selected.isWelcome && (
                               <span>

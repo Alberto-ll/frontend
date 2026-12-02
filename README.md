@@ -31,6 +31,17 @@ El servidor se iniciará en `http://localhost:5173`, ingresar desde un navegador
 
 Para las funcionalidades de negocio de la página deberá clonar el repositorio [back-dsw](https://github.com/ConstanFinelli/back-dsw) y seguir las instrucciones de instalación y uso.
 
+## Variables de Entorno
+
+### Timezone y Locale
+
+- `VITE_TZ`: Timezone para presentación de fechas (default: `America/Argentina/Buenos_Aires`)
+- `VITE_LOCALE`: Locale para formateo de fechas (default: `es-AR`)
+
+**Nota:** Cambiar estas variables requiere reiniciar el dev server o hacer rebuild.
+
+**Importante:** `.env` no se versiona (está en `.gitignore`). Los valores por defecto están en el código (`src/utils/config.ts`). `.env.example` documenta las variables disponibles.
+
 ## Funciones principales de la página
 - Registro y logueo de usuarios.
 - Registro de nuevos negocios a partir de solicitudes.

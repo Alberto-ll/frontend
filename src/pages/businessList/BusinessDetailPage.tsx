@@ -12,6 +12,7 @@ import type { BusinessData } from '../../types/businessType';
 import type { Pitch } from '../../types/pitchType';
 import { businessService, pitchService } from '../../services';
 import { errorHandler } from '../../utils/errorHandler';
+import { getTodayDateOnly, getWeekdayIndexInTZ } from '../../utils/format';
 import { SCHEDULE_DAYS } from '../../utils/scheduleUtils';
 import StarRating from '../../components/StarRating';
 import '../../static/css/businessList.css';
@@ -58,7 +59,7 @@ export const BusinessDetailPage: React.FC = () => {
   };
 
   // Determinar el día de hoy (1: Lun, ..., 7: Dom)
-  const jsDay = new Date().getDay();
+  const jsDay = getWeekdayIndexInTZ(getTodayDateOnly());
   const currentScheduleDay = jsDay === 0 ? 7 : jsDay;
 
   const localityName =
