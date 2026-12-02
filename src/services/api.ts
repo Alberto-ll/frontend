@@ -1,4 +1,4 @@
-import { getStoredAuthToken } from './authSession';
+import { clearAuthSession, getStoredAuthToken } from './authSession';
 
 // Cliente HTTP base — centraliza todas las llamadas a la API
 // - URL base configurable por entorno (VITE_API_URL)
@@ -38,7 +38,7 @@ async function handleResponse(response: Response, suppressLogout: boolean = fals
   if (!response.ok) {
     // 401: token expirado o inválido — limpiar y redirigir al login
     if (response.status === 401 && !suppressLogout) {
-      localStorage.removeItem('user');
+      clearAuthSession();
       window.location.href = '/login';
     }
 

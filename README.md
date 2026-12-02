@@ -1,81 +1,167 @@
-# Desarrollo de Software - frontend
+# FútbolYa — Frontend
 
-Repositorio donde se encuentra todo el contenido de front-end del TP para desarrollo de software
+> Aplicación web para reserva de canchas de fútbol con pagos vía MercadoPago.
 
-## Requisitos Previos
-- Node.js (v14 o superior)
-- MySQL (v5.7 o superior)
+## Equipo
 
-## Instalación
-1. **Clonar el repositorio**
-```bash
-git clone https://github.com/ConstanFinelli/back-dsw.git
-cd back-dsw
-```
+| Integrante | GitHub | Legajo |
+|------------|--------|--------|
+| Finelli, Constantino | [@ConstanFinelli](https://github.com/ConstanFinelli) | 52242 |
+| Lier, Lautaro | [@LautaroLier](https://github.com/LautaroLier) | 51499 |
+| Acosta, Luciano | [@lucianoacosta23](https://github.com/lucianoacosta23) | 50850 |
 
-2. **Instalar dependencias**
-```bash
-npm install
-```
-3. **Compilar TypeScript**
-```bash
-npm run build
-```
+## Stack
 
-4. **Iniciar el servidor**
-```bash
-npm run start:dev
-```
+React 19 · TypeScript · Vite 7 · React Router 7 · JWT · CSS
 
-El servidor se iniciará en `http://localhost:5173`, ingresar desde un navegador web para visualizar la página.
+## Inicio Rápido
 
-Para las funcionalidades de negocio de la página deberá clonar el repositorio [back-dsw](https://github.com/ConstanFinelli/back-dsw) y seguir las instrucciones de instalación y uso.
+**Requisitos:** Node.js 20.19+ y npm.
+
+1. Clonar el repositorio e ingresar al directorio:
+   ```bash
+   git clone https://github.com/Alberto-ll/frontend.git
+   cd frontend
+   ```
+2. Instalar dependencias:
+   ```bash
+   npm install
+   ```
+3. Crear el archivo de entorno:
+   ```bash
+   cp .env.example .env
+   ```
+   Ver [Variables de Entorno](#variables-de-entorno).
+4. Levantar el backend (ver [`backend/README.md`](../backend/README.md)).
+5. Iniciar el servidor de desarrollo:
+   ```bash
+   npm run dev
+   ```
+6. Abrir [http://localhost:5173](http://localhost:5173).
 
 ## Variables de Entorno
 
-### Timezone y Locale
+| Variable | Requerida | Default | Descripción |
+|----------|:---------:|---------|-------------|
+| `VITE_API_URL` | No | `''` (vacío) | URL base de la API. Vacío usa el proxy de Vite (`/api` → `localhost:3000`) |
+| `VITE_TZ` | No | `America/Argentina/Buenos_Aires` | Zona horaria para cálculos de fecha |
+| `VITE_LOCALE` | No | `es-AR` | Locale para formateo de fechas y números |
 
-- `VITE_TZ`: Timezone para presentación de fechas (default: `America/Argentina/Buenos_Aires`)
-- `VITE_LOCALE`: Locale para formateo de fechas (default: `es-AR`)
+En desarrollo, el proxy de Vite redirige `/api` → `http://localhost:3000` automáticamente. En producción, setear `VITE_API_URL` a la URL del backend deployado.
 
-**Nota:** Cambiar estas variables requiere reiniciar el dev server o hacer rebuild.
+## Scripts
 
-**Importante:** `.env` no se versiona (está en `.gitignore`). Los valores por defecto están en el código (`src/utils/config.ts`). `.env.example` documenta las variables disponibles.
+| Script | Descripción |
+|--------|-------------|
+| `npm run dev` | Servidor de desarrollo Vite ([http://localhost:5173](http://localhost:5173)) |
+| `npm run build` | Compilar TypeScript + build de producción |
+| `npm run preview` | Preview del build de producción |
+| `npm run lint` | Linting con ESLint |
 
-## Funciones principales de la página
-- Registro y logueo de usuarios.
-- Registro de nuevos negocios a partir de solicitudes.
-- Registro de nuevas canchas.
-- Reserva de canchas.
-- Administrar negocio propio.
-- Visualizar reservas realizadas.
-- Dashboard para usuarios administradores para crear, editar o eliminar: `Canchas`, `Negocios`,`Usuarios`, `Cupones` y `Localidades`. Ademas, el administrador puede ver solicitudes de creación de negocios y habilitarlos y asignar cupones a usuarios.
+## Estructura del Proyecto
 
-## Tecnologías Utilizadas
-- **TypeScript**: Lenguaje de programación
-- **JWT**: Autenticación
-- **React**: Librería de JS
-- **Vite**: Herramienta de desarrollo y servidor web
+```
+frontend/
+├── src/
+│   ├── main.tsx                 # Entry point
+│   ├── components/              # Componentes reutilizables
+│   │   ├── admin/               # Tablas, headers, skeletons, error banners
+│   │   ├── business/            # BusinessCard
+│   │   ├── filters/             # PitchFilters
+│   │   ├── navigation/          # Nav, Footer
+│   │   ├── pitches/             # PitchCard
+│   │   ├── reservations/        # ReservationCard
+│   │   ├── AccessDenied         # Página acceso denegado
+│   │   ├── DeleteConfirm        # Modal confirmación
+│   │   ├── LoginRequired        # Página login requerido
+│   │   ├── NotFound             # Página 404
+│   │   ├── ProtectedRoute       # Guard de rutas por rol
+│   │   ├── ScheduleEditor       # Editor de horarios
+│   │   ├── StarRating           # Componente de calificación
+│   │   └── Toast                # Notificaciones
+│   ├── context/                 # LayoutProvider (estado global)
+│   ├── hooks/                   # useAuth, usePaymentVerification
+│   ├── layout/                  # AdminLayout, HomeLayout
+│   ├── pages/
+│   │   ├── mainPage/App.tsx     # Router central
+│   │   ├── LoginPage            # Login + Registro
+│   │   ├── RegisterBusinessPage # Solicitud de negocio
+│   │   ├── ReservePitch         # Búsqueda de canchas con filtros
+│   │   ├── homepage/            # Homepage, AboutUs, MyReservations
+│   │   ├── adminPages/          # Panel admin completo
+│   │   │   ├── AdminDashboard
+│   │   │   ├── business/        # CRUD negocios
+│   │   │   ├── categoryPages/   # CRUD categorías
+│   │   │   ├── couponPages/     # CRUD cupones
+│   │   │   ├── inactiveBusinesses/ # Habilitación de negocios
+│   │   │   ├── localityPages/   # CRUD localidades
+│   │   │   ├── pitchPages/      # CRUD canchas
+│   │   │   └── userPages/       # CRUD usuarios
+│   │   ├── businessList/        # Listado + detalle de negocios
+│   │   ├── businessManagement/  # Gestión de negocio propio
+│   │   ├── paymentResult/       # Resultado de pago
+│   │   └── reservationPage/     # Formulario de reserva
+│   ├── services/                # Capa HTTP
+│   │   ├── api.ts               # Cliente HTTP base
+│   │   ├── authService          # Login + registro
+│   │   ├── authSession          # Manejo de JWT en localStorage
+│   │   ├── businessService
+│   │   ├── categoryService
+│   │   ├── couponService
+│   │   ├── localityService
+│   │   ├── paymentService       # Pagos MercadoPago
+│   │   ├── pitchService
+│   │   ├── reservationService
+│   │   ├── userCouponService
+│   │   └── userService
+│   ├── static/css/              # Estilos CSS
+│   ├── types/                   # Tipos TypeScript
+│   └── utils/                   # Utilidades (config, fechas, errores, formato)
+├── .env.example
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+```
 
-## 🤝 Contribuir
+## Páginas y Rutas
 
-1. Fork el proyecto
-2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
-3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
-4. Push a la rama (`git push origin feature/AmazingFeature`)
-5. Abre un Pull Request
+| Ruta | Descripción | Acceso |
+|------|-------------|--------|
+| `/` | Homepage | Público |
+| `/login` | Login + Registro | Público |
+| `/about` | Acerca de nosotros | Público |
+| `/reserve-pitch` | Buscar canchas con filtros | Autenticado |
+| `/businesses` | Listado de negocios | Autenticado |
+| `/businesses/:id` | Detalle de negocio | Autenticado |
+| `/makeReservation/:id` | Reservar cancha | Autenticado |
+| `/myReservations` | Mis reservas | Autenticado |
+| `/payment/result` | Resultado de pago | Autenticado |
+| `/registerBusiness` | Solicitar alta de negocio | Autenticado |
+| `/myBusiness/*` | Gestionar negocio propio | `business_owner`, `admin` |
+| `/admin/*` | Panel administrativo | `admin` |
 
-## 📄 Licencia
+## Autenticación
+
+JWT almacenado en `localStorage`. Tres roles: `user`, `business_owner`, `admin`.
+Las rutas protegidas se envuelven con `<ProtectedRoute requiredRoles={[...]} />`.
+Ante un token expirado o inválido (HTTP 401), se limpia la sesión y se redirige automáticamente a `/login`.
+
+## Servicios HTTP
+
+10 servicios de dominio + 1 cliente base (`api.ts`):
+
+- Auth, User, Business, Pitch, Reservation, Payment, Category, Locality, Coupon, UserCoupon
+- Interceptor automático del token Bearer
+- Manejo centralizado de errores
+
+## Estilos
+
+CSS plano en `src/static/css/`. Diseño responsive con breakpoints en 480px, 768px y 1200px.
+
+## Backend
+
+Este frontend consume la API REST del backend. Para levantar el stack completo, ver [`backend/README.md`](../backend/README.md).
+
+## Licencia
 
 ISC
-
-## 👥 Autores
-
-- lucianoacosta23
-- [Otros colaboradores]
-
-## 🆘 Soporte
-
-Si tienes problemas o preguntas:
-1. Abre un issue en GitHub
-2. Contacta al equipo de desarrollo

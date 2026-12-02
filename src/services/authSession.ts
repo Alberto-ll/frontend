@@ -6,6 +6,24 @@ export interface StoredAuthSession {
   user?: Omit<Partial<UserData>, 'category'> & { category?: string | { usertype?: string } };
 }
 
+export const AUTH_SESSION_CHANGED_EVENT = 'auth-changed';
+
+// Notifica a los hooks suscriptos (useAuth) que la sesión cambió en localStorage.
+export function notifyAuthSessionChanged(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT));
+}
+
+export function saveAuthSession(session: StoredAuthSession): void {
+  localStorage.setItem('user', JSON.stringify(session));
+  notifyAuthSessionChanged();
+}
+
+export function clearAuthSession(): void {
+  localStorage.removeItem('user');
+  notifyAuthSessionChanged();
+}
+
 export function readStoredAuthSession(): StoredAuthSession | null {
   const raw = localStorage.getItem('user');
   if (!raw) return null;

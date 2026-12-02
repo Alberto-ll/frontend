@@ -1,7 +1,13 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import type { UserData } from '../types/userData';
-import { getStoredAuthToken, getStoredUserData, readStoredAuthSession } from '../services/authSession';
+import {
+  AUTH_SESSION_CHANGED_EVENT,
+  clearAuthSession,
+  getStoredAuthToken,
+  getStoredUserData,
+  readStoredAuthSession,
+} from '../services/authSession';
 
 export function useAuth() {
   const [userData, setUserData] = useState<UserData | undefined>(undefined);
@@ -37,12 +43,18 @@ export function useAuth() {
   useEffect(() => {
     checkAuth();
 
-    const handleStorageChange = () => {
+    const handleAuthChange = () => {
       checkAuth();
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    // 'storage' cubre cambios desde otras pestañas; 'auth-changed' cubre
+    // login/logout dentro de la misma pestaña (donde 'storage' no se dispara).
+    window.addEventListener('storage', handleAuthChange);
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, handleAuthChange);
+    return () => {
+      window.removeEventListener('storage', handleAuthChange);
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, handleAuthChange);
+    };
   }, [checkAuth]);
 
   const hasRole = useCallback((roles: string[]): boolean => {
@@ -51,8 +63,8 @@ export function useAuth() {
   }, [userData]);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('user');
-    window.location.href = '/';
+    // clearAuthSession emite 'auth-changed' para que el nav se actualice sin recargar.
+    clearAuthSession();
   }, []);
 
   const isAuthenticated = !!token;

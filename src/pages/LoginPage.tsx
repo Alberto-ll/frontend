@@ -4,6 +4,7 @@ import type { UserData } from '../types/userData';
 import Toast from '../components/Toast';
 import { errorHandler } from '../utils/errorHandler';
 import { authService } from '../services';
+import { saveAuthSession } from '../services/authSession';
 import { useNavigate, useSearchParams } from 'react-router';
 
 
@@ -31,7 +32,7 @@ export function LoginPage(){
     async function login(user:UserData){
         try{
             const session = await authService.login(user)
-            localStorage.setItem('user', JSON.stringify(session))
+            saveAuthSession(session)
             const redirectTo = searchParams.get('redirect') || '/reserve-pitch/';
             navigate(redirectTo, { replace: true });
         }catch(err:unknown){
