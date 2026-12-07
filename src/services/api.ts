@@ -36,12 +36,6 @@ function buildQueryParams(params: Record<string, string | number | boolean | und
 // Maneja la respuesta HTTP — parsea errores y maneja 401 automáticamente
 async function handleResponse(response: Response, suppressLogout: boolean = false): Promise<unknown> {
   if (!response.ok) {
-    // 401: token expirado o inválido — limpiar y redirigir al login
-    if (response.status === 401 && !suppressLogout) {
-      clearAuthSession();
-      window.location.href = '/login';
-    }
-
     // Parsear el body del error — lectura única como text para evitar "body already consumed"
     const rawText = await response.text();
     let body: Record<string, unknown>;
@@ -52,6 +46,29 @@ async function handleResponse(response: Response, suppressLogout: boolean = fals
     }
     // Adjuntar el status code para que los componentes puedan inspeccionarlo
     body._status = response.status;
+
+    if (!suppressLogout) {
+      // 401: token ausente, inválido o expirado — limpiar y redirigir al login
+      if (response.status === 401) {
+        clearAuthSession();
+        window.location.href = '/login';
+        throw body;
+      }
+
+      // Fallback defensivo: backends desactualizados devuelven 403 para tokens
+      // inválidos/expirados. Sólo se limpia la sesión si el mensaje es exacto;
+      // los 403 de permisos/ownership deben propagarse como error normal.
+      const message = typeof body.message === 'string' ? body.message : '';
+      if (
+        response.status === 403 &&
+        (message === 'Invalid token' || message === 'Invalid or expired token')
+      ) {
+        clearAuthSession();
+        window.location.href = '/login';
+        throw body;
+      }
+    }
+
     throw body;
   }
 

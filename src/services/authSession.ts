@@ -50,22 +50,31 @@ export function getStoredUserData(): UserData | undefined {
   const session = readStoredAuthSession();
   if (!session) return undefined;
 
-  if (session.user) {
-    const category = session.user.category;
-    return {
-      id: session.user.id,
-      email: session.user.email ?? '',
-      password: '',
-      name: session.user.name,
-      surname: session.user.surname,
-      phoneNumber: session.user.phoneNumber,
-      category: typeof category === 'string' ? category : category?.usertype,
-      exp: session.user.exp,
-    };
-  }
-
   try {
-    return jwtDecode<UserData>(session.token);
+    const decoded = jwtDecode<UserData>(session.token);
+
+    // Validación local de expiración: evita la ventana "zombie" sin pedir al backend.
+    // jwtDecode lanza si el token está malformado (se deja que el interceptor lo maneje).
+    if (decoded.exp && decoded.exp < Date.now() / 1000) {
+      clearAuthSession();
+      return undefined;
+    }
+
+    if (session.user) {
+      const category = session.user.category;
+      return {
+        id: session.user.id,
+        email: session.user.email ?? '',
+        password: '',
+        name: session.user.name,
+        surname: session.user.surname,
+        phoneNumber: session.user.phoneNumber,
+        category: typeof category === 'string' ? category : category?.usertype,
+        exp: session.user.exp ?? decoded.exp,
+      };
+    }
+
+    return decoded;
   } catch {
     return undefined;
   }
