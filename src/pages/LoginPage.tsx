@@ -5,6 +5,7 @@ import Toast from '../components/Toast';
 import { errorHandler } from '../utils/errorHandler';
 import { authService } from '../services';
 import { saveAuthSession } from '../services/authSession';
+import { safeRedirect } from '../utils/safeRedirect';
 import { useNavigate, useSearchParams } from 'react-router';
 
 
@@ -33,7 +34,7 @@ export function LoginPage(){
         try{
             const session = await authService.login(user)
             saveAuthSession(session)
-            const redirectTo = searchParams.get('redirect') || '/reserve-pitch/';
+            const redirectTo = safeRedirect(searchParams.get('redirect'));
             navigate(redirectTo, { replace: true });
         }catch(err:unknown){
             showNotification(errorHandler(err),'error');}
