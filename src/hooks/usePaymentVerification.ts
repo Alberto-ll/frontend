@@ -39,11 +39,16 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const AWAITING_PAYMENT_STATUSES = new Set(['pendiente_pago', 'listo_pagar']);
 
 /** El cliente `api` adjunta el status HTTP al body del error como `_status`. */
+function errorStatus(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null && '_status' in error) {
+    const status = (error as { _status?: unknown })._status;
+    return typeof status === 'number' ? status : undefined;
+  }
+  return undefined;
+}
+
 function errorMessage(error: unknown): string {
-  const status =
-    typeof error === 'object' && error !== null && '_status' in error
-      ? (error as { _status?: unknown })._status
-      : undefined;
+  const status = errorStatus(error);
 
   if (status === 404) return 'No encontramos la reserva indicada.';
 
@@ -132,6 +137,9 @@ export function usePaymentVerification(
         }
       } catch (error) {
         if (cancelled || resolvedIdsRef.current.has(id)) return;
+        // 429 (rate limit) es transitorio: no resolver la reserva, reintentar
+        // en el próximo tick manteniendo el estado 'verifying'.
+        if (errorStatus(error) === 429) return;
         finish(id, { state: 'error', message: errorMessage(error) });
       } finally {
         inFlight.delete(id);
