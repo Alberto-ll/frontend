@@ -166,13 +166,6 @@ export default function BusinessPitchDetail() {
                         )}
                     </div>
                 </div>
-
-                {data.reservations && data.reservations.length > 0 && (
-                    <div className="detail-section">
-                        <h3>📅 Reservaciones</h3>
-                        <p>{data.reservations.length} reservación(es)</p>
-                    </div>
-                )}
             </div>
 
             <div className="detail-actions">

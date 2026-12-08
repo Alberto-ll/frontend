@@ -72,7 +72,6 @@ interface PitchWithReservations {
   driveFileId: string;
   createdAt: string;
   updatedAt: string;
-  reservations?: OccupiedSlot[];
 }
 
 interface TimeSlot {
