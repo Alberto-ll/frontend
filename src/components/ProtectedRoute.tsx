@@ -37,7 +37,7 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
   }
 
   if (!isAuthenticated) {
-    return <LoginRequired redirectUrl={location.pathname} />;
+    return <LoginRequired redirectUrl={location.pathname + location.search} />;
   }
 
   if (requiredRoles && !hasRole(requiredRoles)) {

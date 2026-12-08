@@ -3,7 +3,7 @@ import { HomePageNav } from "../components/navigation/HomePageNav";
 import { useCallback, useEffect, useState } from "react";
 import HomeFooter from "../components/navigation/HomeFooter";
 import Toast from "../components/Toast";
-import { readStoredAuthSession } from "../services/authSession";
+import { getStoredAuthToken, getStoredUserData } from "../services/authSession";
 import { useLayoutMode } from "../context/LayoutContext";
 import { LayoutProvider } from "../context/LayoutProvider";
 
@@ -35,21 +35,20 @@ function HomeLayoutInner() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const user = readStoredAuthSession();
-    if (user && window.location.pathname === "/login") {
-      try {
-        if (user.token) {
-          const timer = setTimeout(() => {
-            if (window.location.pathname === "/login") {
-              navigate("/reserve-pitch/");
-            }
-          }, 500);
-          return () => clearTimeout(timer);
-        }
-      } catch {
-        // Token inválido, no redirigir
+    if (window.location.pathname !== "/login") return;
+
+    // Valida `exp` localmente (y limpia la sesión si expiró) antes de redirigir:
+    // evita mandar al home con un token zombie.
+    const user = getStoredUserData();
+    const token = getStoredAuthToken();
+    if (!user || !token) return;
+
+    const timer = setTimeout(() => {
+      if (window.location.pathname === "/login") {
+        navigate("/reserve-pitch/");
       }
-    }
+    }, 500);
+    return () => clearTimeout(timer);
   }, [navigate]);
 
   return (
