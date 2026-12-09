@@ -8,6 +8,13 @@ import { clearAuthSession, getStoredAuthToken } from './authSession';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '';
 
+// Timeout por defecto de todas las peticiones HTTP (10s).
+// Cubre cold starts de la base (~2s) sin dejar requests colgados indefinidamente.
+export const DEFAULT_TIMEOUT_MS = 10_000;
+
+// Mensaje amigable que se propaga cuando una petición supera el timeout.
+export const TIMEOUT_ERROR_MESSAGE = 'Tiempo de espera agotado. Intentá nuevamente.';
+
 // Lee el token de localStorage y devuelve los headers de auth
 function getAuthHeaders(includeContentType: boolean = true): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -87,6 +94,52 @@ async function handleResponse(response: Response, suppressLogout: boolean = fals
 interface RequestOptions {
   signal?: AbortSignal;
   suppressLogout?: boolean;
+  /** Override opcional del timeout en ms. Se desactiva con un valor <= 0. */
+  timeoutMs?: number;
+}
+
+/**
+ * Ejecuta `fetch` aplicando un timeout con AbortController.
+ * - Si vence el timeout, lanza un Error con TIMEOUT_ERROR_MESSAGE.
+ * - Si el caller aborta vía `signal`, respeta la cancelación (AbortError).
+ * - Conserva el resto de errores de red tal cual.
+ */
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  options?: RequestOptions
+): Promise<Response> {
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const externalSignal = options?.signal;
+  const controller = new AbortController();
+
+  // Propagar una cancelación previa del caller.
+  if (externalSignal?.aborted) {
+    controller.abort(externalSignal.reason);
+  }
+  const onExternalAbort = () => controller.abort(externalSignal?.reason);
+  externalSignal?.addEventListener('abort', onExternalAbort);
+
+  let timedOut = false;
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (timedOut) {
+      throw new Error(TIMEOUT_ERROR_MESSAGE);
+    }
+    throw err;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
 }
 
 // GET con query params opcionales
@@ -96,11 +149,14 @@ async function get<T>(
   options?: RequestOptions
 ): Promise<T> {
   const url = `${BASE_URL}${endpoint}${params ? buildQueryParams(params) : ''}`;
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: getAuthHeaders(false), // GET no lleva Content-Type
-    signal: options?.signal,
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: 'GET',
+      headers: getAuthHeaders(false), // GET no lleva Content-Type
+    },
+    options
+  );
   return handleResponse(response) as Promise<T>;
 }
 
@@ -114,12 +170,15 @@ async function post<T>(
     ? { 'Content-Type': 'application/json' }
     : getAuthHeaders(true);
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    method: 'POST',
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-    signal: options?.signal,
-  });
+  const response = await fetchWithTimeout(
+    `${BASE_URL}${endpoint}`,
+    {
+      method: 'POST',
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    options
+  );
   return handleResponse(response, options?.suppressLogout) as Promise<T>;
 }
 
@@ -129,12 +188,15 @@ async function put<T>(
   body?: unknown,
   options?: RequestOptions
 ): Promise<T> {
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(true),
-    body: body ? JSON.stringify(body) : undefined,
-    signal: options?.signal,
-  });
+  const response = await fetchWithTimeout(
+    `${BASE_URL}${endpoint}`,
+    {
+      method: 'PUT',
+      headers: getAuthHeaders(true),
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    options
+  );
   return handleResponse(response) as Promise<T>;
 }
 
@@ -144,12 +206,15 @@ async function patch<T>(
   body?: unknown,
   options?: RequestOptions
 ): Promise<T> {
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    method: 'PATCH',
-    headers: getAuthHeaders(true),
-    body: body ? JSON.stringify(body) : undefined,
-    signal: options?.signal,
-  });
+  const response = await fetchWithTimeout(
+    `${BASE_URL}${endpoint}`,
+    {
+      method: 'PATCH',
+      headers: getAuthHeaders(true),
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    options
+  );
   return handleResponse(response) as Promise<T>;
 }
 
@@ -158,11 +223,14 @@ async function del<T>(
   endpoint: string,
   options?: RequestOptions
 ): Promise<T> {
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    method: 'DELETE',
-    headers: getAuthHeaders(false), // DELETE no lleva Content-Type
-    signal: options?.signal,
-  });
+  const response = await fetchWithTimeout(
+    `${BASE_URL}${endpoint}`,
+    {
+      method: 'DELETE',
+      headers: getAuthHeaders(false), // DELETE no lleva Content-Type
+    },
+    options
+  );
   return handleResponse(response) as Promise<T>;
 }
 
@@ -173,12 +241,15 @@ async function upload<T>(
   method: 'POST' | 'PATCH' | 'PUT' = 'POST',
   options?: RequestOptions
 ): Promise<T> {
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    method,
-    headers: getAuthHeaders(false), // Sin Content-Type — el navegador lo setea
-    body: formData,
-    signal: options?.signal,
-  });
+  const response = await fetchWithTimeout(
+    `${BASE_URL}${endpoint}`,
+    {
+      method,
+      headers: getAuthHeaders(false), // Sin Content-Type — el navegador lo setea
+      body: formData,
+    },
+    options
+  );
   return handleResponse(response) as Promise<T>;
 }
 

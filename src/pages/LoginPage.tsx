@@ -1,7 +1,8 @@
 import '../static/css/loginPage.css'
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { UserData } from '../types/userData';
 import Toast from '../components/Toast';
+import LoadingOverlay from '../components/common/LoadingOverlay';
 import { errorHandler } from '../utils/errorHandler';
 import { authService } from '../services';
 import { saveAuthSession } from '../services/authSession';
@@ -17,6 +18,9 @@ export function LoginPage(){
     const [showToast, setShowToast] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
     const [toastType, setToastType] = useState<'success' | 'error' | 'warning' | 'info'>('success');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    // Ref para bloquear submits concurrentes antes de que el estado se actualice
+    const isSubmittingRef = useRef(false);
 
     // FUNCIÓN PARA MOSTRAR TOAST
     const showNotification = (message: string, type: 'success' | 'error' | 'warning' | 'info') => {
@@ -30,28 +34,46 @@ export function LoginPage(){
         setShowToast(false);
     };
 
+    async function completeLogin(user:UserData){
+        const session = await authService.login(user)
+        saveAuthSession(session)
+        const redirectTo = safeRedirect(searchParams.get('redirect'));
+        navigate(redirectTo, { replace: true });
+    }
+
     async function login(user:UserData){
+        if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
         try{
-            const session = await authService.login(user)
-            saveAuthSession(session)
-            const redirectTo = safeRedirect(searchParams.get('redirect'));
-            navigate(redirectTo, { replace: true });
+            await completeLogin(user)
         }catch(err:unknown){
-            showNotification(errorHandler(err),'error');}
+            showNotification(errorHandler(err),'error');
+        }finally{
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
+        }
     }
 
     async function register(user:UserData){
+        if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
         try{
             await authService.register(user as Parameters<typeof authService.register>[0])
             alert('Usuario creado con éxito')
-            login(user)
+            await completeLogin(user)
         }catch(err:unknown){
             showNotification(errorHandler(err), 'error');
+        }finally{
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
         }
     }
 
     const handleLoginSubmit = (e: React.FormEvent<HTMLFormElement>) => {
             e.preventDefault();
+            if (isSubmitting) return;
             const formData = new FormData(e.currentTarget);
             const user:UserData = {
                 email:String(formData.get("mail")),
@@ -64,6 +86,7 @@ export function LoginPage(){
 
     const handleRegisterSubmit = (e: React.FormEvent<HTMLFormElement>) => {
             e.preventDefault();
+            if (isSubmitting) return;
             const formData = new FormData(e.currentTarget);
             const user:UserData = {
                 email:String(formData.get("mail")),
@@ -104,7 +127,7 @@ export function LoginPage(){
                 </div>
             </section>
             <aside className="logSubmitContainer">
-                <input type="submit" className="logSubmit" value="Iniciar sesión" />
+                <input type="submit" className="logSubmit" value="Iniciar sesión" disabled={isSubmitting} />
             </aside>
         </form>
         </div>}
@@ -140,10 +163,14 @@ export function LoginPage(){
                 </div>
             </section>
             <aside className="logSubmitContainer">
-                <input type="submit" className="logSubmit" value="Registrarse" />
+                <input type="submit" className="logSubmit" value="Registrarse" disabled={isSubmitting} />
             </aside>
         </form>
         </div>}
+        <LoadingOverlay
+            visible={isSubmitting}
+            message={loginPage ? 'Ingresando...' : 'Creando cuenta...'}
+        />
         <Toast
         message={toastMessage}
         type={toastType}

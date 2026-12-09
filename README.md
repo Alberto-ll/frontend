@@ -7,8 +7,7 @@
 | Integrante | GitHub | Legajo |
 |------------|--------|--------|
 | Finelli, Constantino | [@ConstanFinelli](https://github.com/ConstanFinelli) | 52242 |
-| Lier, Lautaro | [@LautaroLier](https://github.com/LautaroLier) | 51499 |
-| Acosta, Luciano | [@lucianoacosta23](https://github.com/lucianoacosta23) | 50850 |
+| Lier, Lautaro | [@Alberto-ll](https://github.com/Alberto-ll) | 51499 |
 
 ## Stack
 
@@ -41,13 +40,31 @@ React 19 · TypeScript · Vite 7 · React Router 7 · JWT · CSS
 
 ## Variables de Entorno
 
-| Variable | Requerida | Default | Descripción |
-|----------|:---------:|---------|-------------|
-| `VITE_API_URL` | No | `''` (vacío) | URL base de la API. Vacío usa el proxy de Vite (`/api` → `localhost:3000`) |
-| `VITE_TZ` | No | `America/Argentina/Buenos_Aires` | Zona horaria para cálculos de fecha |
-| `VITE_LOCALE` | No | `es-AR` | Locale para formateo de fechas y números |
+Solo hay **1 variable crítica** y **2 opcionales** con default.
 
-En desarrollo, el proxy de Vite redirige `/api` → `http://localhost:3000` automáticamente. En producción, setear `VITE_API_URL` a la URL del backend deployado.
+### Variable CRÍTICA
+
+#### `VITE_API_URL`
+
+- **OBLIGATORIA en producción.** Sin ella el frontend no funciona: las llamadas quedan relativas (`/api/...`) y fallan, porque en producción no existe el proxy de Vite que las redirija al backend.
+- Debe ser la **URL completa del backend, sin barra final**.
+- Se inyecta **en build-time** (Vite); cambiarla requiere rebuild/redeploy en el hosting.
+
+```bash
+# Ejemplo (backend deployado en Render)
+VITE_API_URL=https://futbol-backend.onrender.com
+```
+
+En desarrollo puede quedar vacía (`VITE_API_URL=`): el proxy de Vite redirige `/api` → `http://localhost:3000` automáticamente.
+
+### Variables OPCIONALES (con default)
+
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `VITE_TZ` | `America/Argentina/Buenos_Aires` | Zona horaria para presentar fechas. |
+| `VITE_LOCALE` | `es-AR` | Locale para formatear fechas y números. |
+
+Ambas tienen fallback en el código (`src/utils/config.ts`): si no se definen, se usan los valores por defecto de la tabla.
 
 ## Scripts
 
@@ -153,6 +170,18 @@ Ante un token expirado o inválido (HTTP 401), se limpia la sesión y se redirig
 - Auth, User, Business, Pitch, Reservation, Payment, Category, Locality, Coupon, UserCoupon
 - Interceptor automático del token Bearer
 - Manejo centralizado de errores
+
+## Despliegue en Vercel
+
+1. **Importar el repo:** en [Vercel](https://vercel.com/new), importar el repositorio y setear **Root Directory** en `frontend/`. Vercel detecta automáticamente el preset **Vite**.
+2. **Configurar la variable:** en **Settings → Environment Variables** agregar `VITE_API_URL` con la URL completa del backend, sin barra final:
+   ```
+   VITE_API_URL=https://futbol-backend.onrender.com
+   ```
+3. **Deploy.** Vercel ejecuta `npm run build` y publica `dist/`. La variable es build-time: si la cambiás, hay que redeployar.
+4. **`vercel.json`** ya está incluido y configura:
+   - **SPA routing:** reescribe todas las rutas que no son `/api/*` hacia `index.html` (necesario para React Router).
+   - **Headers de seguridad:** `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y `Content-Security-Policy-Report-Only`.
 
 ## Estilos
 
