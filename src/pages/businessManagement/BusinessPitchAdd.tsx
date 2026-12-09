@@ -5,6 +5,7 @@ import { useNavigate, useOutletContext, Navigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { businessService, pitchService } from '../../services';
 import { errorHandler } from '../../utils/errorHandler';
+import '../../static/css/MybusinessForm.css';
 
 export default function BusinessPitchAdd() {
     const [data, setData] = useState<Pitch | null>(null);

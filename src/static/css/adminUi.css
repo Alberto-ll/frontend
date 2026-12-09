@@ -95,9 +95,11 @@
 
 /* ============ HERO / PAGE HEADER ============ */
 
+header.admin-hero,
 .admin-hero {
-    background: linear-gradient(135deg, var(--admin-dark) 0%, var(--admin-dark-soft) 100%);
-    color: var(--admin-on-dark);
+    background-color: var(--admin-dark, #2c3e50);
+    background: linear-gradient(135deg, var(--admin-dark, #2c3e50) 0%, var(--admin-dark-soft, #34495e) 100%);
+    color: var(--admin-on-dark, #ffffff);
     border-radius: var(--admin-radius-lg);
     padding: var(--admin-space-4);
     display: flex;

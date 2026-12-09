@@ -202,8 +202,13 @@ const AdminDashboard: React.FC = () => {
               <Link to="business/getAll/" className="admin-module-link primary">
                 <FaList /> Listado ({stats.businesses})
               </Link>
+<<<<<<< HEAD
               <Link to="business/inactiveBusinesses" className="admin-module-link">
                 <FaClock /> Inactivos
+=======
+              <Link to="business/inactiveBusinesses/" className="admin-module-link">
+                Inactivos
+>>>>>>> cbf5563d9bdcf020ad49afb37330e89f51165787
               </Link>
               <Link to="business/create/" className="admin-module-link">
                 <FaPlus /> Crear
