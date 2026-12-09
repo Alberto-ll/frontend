@@ -126,13 +126,13 @@ export default function AboutUs() {
                             </div>
                             <div className="team-member">
                                 <div className="member-photo">
-                                    <img src= "https://github.com/LautaroLier.png"
+                                    <img src= "https://github.com/Alberto-ll.png"
                                          alt="Estudiante" />
                                 </div>
-                                <h4>LautaroLier</h4>
+                                <h4>Alberto-ll</h4>
                                 <p className="role">Desarrollador Fullstack</p>
                                 <p className="github-link">
-                                    <a href="https://github.com/LautaroLier">Github</a>
+                                    <a href="https://github.com/Alberto-ll">Github</a>
                                 </p>
                             </div>
                         </div>
