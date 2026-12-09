@@ -5,6 +5,7 @@ import { useNavigate, useOutletContext, useParams, Navigate } from 'react-router
 import { errorHandler } from '../../utils/errorHandler';
 import { useAuth } from '../../hooks/useAuth';
 import { pitchService } from '../../services';
+import '../../static/css/MybusinessForm.css';
 
 interface PitchFormData {
     rating: number | string;
@@ -69,23 +70,35 @@ export default function BusinessPitchEdit() {
     const update = async (pitchData: Partial<Pitch>, image: File | null) => {
         try {
             setLoading(true);
-            
-            const payload = new FormData();
+            const businessId = typeof pitch?.business === 'object' ? pitch?.business?.id : pitch?.business;
 
-            if (pitchData.rating) payload.append('rating', pitchData.rating.toString());
-            if (pitchData.price !== undefined) {
-                const priceNum = typeof pitchData.price === 'number' ? pitchData.price : Number(pitchData.price);
-                if (!Number.isNaN(priceNum)) payload.append('price', priceNum.toFixed(2));
-            }
-            if (pitchData.size) payload.append('size', pitchData.size);
-            if (pitchData.groundType) payload.append('groundType', pitchData.groundType);
-            if (pitchData.roof !== undefined) payload.append('roof', pitchData.roof.toString());
             if (image) {
-                payload.append('image', image); 
+                const payload = new FormData();
+                if (pitchData.rating !== undefined) payload.append('rating', String(pitchData.rating));
+                if (pitchData.price !== undefined) {
+                    const priceNum = Number(pitchData.price);
+                    if (!Number.isNaN(priceNum)) payload.append('price', String(priceNum));
+                }
+                if (pitchData.size) payload.append('size', pitchData.size);
+                if (pitchData.groundType) payload.append('groundType', pitchData.groundType);
+                if (pitchData.roof !== undefined) payload.append('roof', String(pitchData.roof));
+                if (businessId) payload.append('business', String(businessId));
+                payload.append('image', image);
+                await pitchService.update(id!, payload);
+            } else {
+                const jsonPayload: Record<string, unknown> = {};
+                if (pitchData.rating !== undefined) jsonPayload.rating = Number(pitchData.rating);
+                if (pitchData.price !== undefined) {
+                    const priceNum = Number(pitchData.price);
+                    if (!Number.isNaN(priceNum)) jsonPayload.price = priceNum;
+                }
+                if (pitchData.size) jsonPayload.size = pitchData.size;
+                if (pitchData.groundType) jsonPayload.groundType = pitchData.groundType;
+                if (pitchData.roof !== undefined) jsonPayload.roof = pitchData.roof;
+                if (businessId) jsonPayload.business = Number(businessId);
+                await pitchService.update(id!, jsonPayload);
             }
-            payload.append('business', (typeof pitch?.business === 'object' ? pitch?.business?.id : pitch?.business)?.toString() || '');
-            
-            await pitchService.update(id!, payload);
+
             showNotification('Cancha actualizada con éxito!', 'success');
             navigate('/myBusiness/getAll');
         } catch (error) {
@@ -198,7 +211,12 @@ export default function BusinessPitchEdit() {
 
     return (
         <div className='crud-form-container'>
-            <h2 className='crud-form-title'>Actualizar cancha (ID: {id})</h2>
+            <div className="form-header">
+                <h2 className='crud-form-title'>Actualizar cancha</h2>
+                <div className="business-info">
+                    <p><strong>Cancha ID:</strong> {id}</p>
+                </div>
+            </div>
             <form onSubmit={handleSubmit} className='crud-form'>
                 <div className='crud-form-item'>
                     <label>Rating (1-5)</label>
@@ -259,14 +277,14 @@ export default function BusinessPitchEdit() {
                 </div>
                 
                 <div className='crud-form-item'>
-                    <label>
+                    <label className='checkbox-label'>
                         <input 
                             type="checkbox" 
                             name="roof" 
                             checked={formData.roof} 
                             onChange={handleChange} 
                         />
-                        Tiene techo
+                        <span>🏠 Tiene techo</span>
                     </label>
                 </div>
 
@@ -290,7 +308,14 @@ export default function BusinessPitchEdit() {
                 </div>
                 
                 <div className='crud-form-actions'>
-                    <button type="submit" className='primary' disabled={loading}>
+                    <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        className="secondary-button"
+                    >
+                        ↩️ Cancelar
+                    </button>
+                    <button type="submit" className='primary-button' disabled={loading}>
                         {loading ? 'Actualizando...' : 'Actualizar'}
                     </button>
                 </div>
