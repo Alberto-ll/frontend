@@ -1,9 +1,10 @@
-import { useOutletContext } from "react-router";
+import { Link, useOutletContext } from "react-router";
 import { useCallback, useState, useEffect } from "react";
-import { FaCheck, FaStore } from "react-icons/fa";
+import { FaCheck, FaEye, FaStore } from "react-icons/fa";
 import '../../../static/css/adminUi.css';
 import type { BusinessData } from "../../../types/businessType";
 import { localityService, userService, businessService } from '../../../services';
+import { errorHandler } from '../../../utils/errorHandler';
 import AdminEmptyState from '../../../components/admin/AdminEmptyState';
 import AdminPageHeader from '../../../components/admin/AdminPageHeader';
 import AdminTable from '../../../components/admin/AdminTable';
@@ -15,12 +16,12 @@ import type { Locality } from '../../../types/localityType';
 import type { User } from '../../../types/userType';
 
 export default function InactiveBusinesses() {
-    const [data, setData] = useState<BusinessData[]>([]);
     const [inactiveBusinesses, setInactiveBusinesses] = useState<BusinessData[]>([]);
     const [localities, setLocalities] = useState<Locality[]>([]);
     const [owners, setOwners] = useState<User[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<boolean>(false);
+    const [activatingId, setActivatingId] = useState<number | null>(null);
 
     const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
 
@@ -79,21 +80,28 @@ export default function InactiveBusinesses() {
             ]);
 
         } catch (error) {
-            showNotification('' + error, 'error')
+            showNotification(errorHandler(error), 'error')
             setError(true)
-            setLoading(false)
         } finally {
             setLoading(false)
         }
     }, [showNotification])
 
+    // El backend responde 404 cuando no hay negocios inactivos: se trata como lista vacía.
     const fetchBusinesses = async () => {
-        const businessesData = await businessService.findAll() as BusinessData[];
-        setData(businessesData);
-
-        // Filtrar negocios inactivos
-        const inactive = businessesData.filter(business => !business.active);
-        setInactiveBusinesses(inactive);
+        try {
+            const inactive = await businessService.findInactive() as BusinessData[];
+            setInactiveBusinesses(inactive ?? []);
+        } catch (err) {
+            const status = typeof err === 'object' && err !== null && '_status' in err
+                ? (err as { _status?: number })._status
+                : undefined;
+            if (status === 404) {
+                setInactiveBusinesses([]);
+                return;
+            }
+            throw err;
+        }
     };
 
     useEffect(() => {
@@ -102,21 +110,21 @@ export default function InactiveBusinesses() {
         }
     }, [error, getAll])
 
-    // Función simplificada para activar el negocio
+    // Activa el negocio mostrando estado de carga solo en su fila
     const activateBusiness = async (id: number) => {
         try {
-            setLoading(true)
+            setActivatingId(id);
 
             await businessService.activate(id)
 
+            // Ya no figura como inactivo: se retira de la lista sin recargar la tabla completa
+            setInactiveBusinesses((prev) => prev.filter((business) => business.id !== id));
+
             showNotification('Negocio habilitado. El usuario deberá iniciar sesión nuevamente para acceder a funciones de dueño.', 'success');
-
-            // Recargar los datos después de activar
-            getAll();
-
         } catch (error) {
-            showNotification('Error: ' + error, 'error');
-            setLoading(false);
+            showNotification('Error al habilitar negocio: ' + errorHandler(error), 'error');
+        } finally {
+            setActivatingId(null);
         }
     }
 
@@ -145,7 +153,14 @@ export default function InactiveBusinesses() {
         {
             key: 'businessName',
             header: 'Nombre del Negocio',
-            render: (business) => <strong>{business.businessName}</strong>,
+            render: (business) => (
+                <Link
+                    to={`/admin/business/detail/${business.id}`}
+                    className="admin-table-link"
+                >
+                    {business.businessName}
+                </Link>
+            ),
         },
         {
             key: 'owner',
@@ -193,16 +208,43 @@ export default function InactiveBusinesses() {
             key: 'actions',
             header: 'Acciones',
             align: 'right',
-            render: (business) => (
-                <button
-                    type="button"
-                    className="admin-btn admin-btn--primary"
-                    onClick={() => handleActivateSubmit(business.id!)}
-                    aria-label={`Habilitar negocio ${business.businessName}`}
-                >
-                    <FaCheck /> Habilitar
-                </button>
-            ),
+            render: (business) => {
+                const isActivating = business.id === activatingId;
+
+                return (
+                    <div className="admin-row-actions">
+                        <Link
+                            to={`/admin/business/detail/${business.id}`}
+                            className="admin-icon-btn admin-icon-btn--view"
+                            title="Ver detalles"
+                            aria-label={`Ver detalles de ${business.businessName}`}
+                        >
+                            <FaEye />
+                        </Link>
+                        <button
+                            type="button"
+                            className="admin-btn admin-btn--primary"
+                            onClick={() => handleActivateSubmit(business.id!)}
+                            aria-label={isActivating
+                                ? `Habilitando negocio ${business.businessName}`
+                                : `Habilitar negocio ${business.businessName}`}
+                            aria-busy={isActivating}
+                            disabled={isActivating}
+                        >
+                            {isActivating ? (
+                                <>
+                                    <span className="admin-btn__spinner" aria-hidden="true" />
+                                    Habilitando...
+                                </>
+                            ) : (
+                                <>
+                                    <FaCheck /> Habilitar
+                                </>
+                            )}
+                        </button>
+                    </div>
+                );
+            },
         },
     ];
 
@@ -218,11 +260,11 @@ export default function InactiveBusinesses() {
                 ]}
             />
 
-            <div className="admin-metrics-grid">
-                <StatCard icon={<FaStore />} value={data.length} label="Total de negocios" tone="blue" />
-                <StatCard icon={<FaStore />} value={data.filter(b => b.active).length} label="Activos" tone="green" />
-                <StatCard icon={<FaStore />} value={inactiveBusinesses.length} label="Inactivos" tone="red" />
-            </div>
+            {!loading && !error && (
+                <div className="admin-metrics-grid">
+                    <StatCard icon={<FaStore />} value={inactiveBusinesses.length} label="Negocios inactivos" tone="red" />
+                </div>
+            )}
 
             {loading ? (
                 <LoadingSkeleton rows={5} label="Cargando negocios inactivos" />

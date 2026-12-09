@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link, useOutletContext } from "react-router";
-import { FaEdit, FaStar, FaTrash } from "react-icons/fa";
+import { FaCheck, FaEdit, FaStar, FaTrash } from "react-icons/fa";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader";
 import ErrorBanner from "../../../components/admin/ErrorBanner";
 import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
@@ -32,6 +32,7 @@ const BusinessDetail = () => {
   const [owners, setOwners] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isActivating, setIsActivating] = useState(false);
   const [deleteModal, setDeleteModal] = useState({
     isOpen: false,
     isLoading: false,
@@ -160,6 +161,32 @@ const BusinessDetail = () => {
     return `${(percentage * 100).toFixed(1)}%`;
   };
 
+  const handleActivate = async () => {
+    if (!business) return;
+    if (!confirm("¿Estás seguro que quieres habilitar este negocio?")) return;
+
+    try {
+      setIsActivating(true);
+      const updated = (await businessService.activate(
+        business.id,
+      )) as unknown as Business;
+      setBusiness((prev) =>
+        prev ? { ...prev, ...updated, active: true } : { ...updated, active: true },
+      );
+      showNotification(
+        "Negocio habilitado. El usuario deberá iniciar sesión nuevamente para acceder a funciones de dueño.",
+        "success",
+      );
+    } catch (err) {
+      showNotification(
+        "Error al habilitar negocio: " + errorHandler(err),
+        "error",
+      );
+    } finally {
+      setIsActivating(false);
+    }
+  };
+
   return (
     <div className="admin-page">
       <DeleteConfirm
@@ -185,6 +212,16 @@ const BusinessDetail = () => {
         actions={
           business ? (
             <>
+              {!business.active && (
+                <button
+                  type="button"
+                  onClick={handleActivate}
+                  className="admin-btn admin-btn--primary"
+                  disabled={isActivating}
+                >
+                  <FaCheck /> {isActivating ? "Habilitando..." : "Habilitar"}
+                </button>
+              )}
               <Link to={`/admin/business/update/${business.id}`} className="admin-btn admin-btn--primary">
                 <FaEdit /> Editar
               </Link>

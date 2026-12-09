@@ -10,6 +10,7 @@ import {
   FaTicketAlt,
   FaFutbol,
   FaStore,
+  FaClock,
 } from "react-icons/fa";
 import Toast from "../components/Toast";
 import { useAuth } from "../hooks/useAuth";
@@ -127,6 +128,17 @@ export function AdminLayout() {
               <div className="nav-text">Business</div>
             </NavLink>
             <NavLink
+              to="business/inactiveBusinesses"
+              className={({ isActive }) =>
+                `nav-item ${isActive ? "active" : ""}`
+              }
+            >
+              <div className="nav-icon">
+                <FaClock />
+              </div>
+              <div className="nav-text">Negocios inactivos</div>
+            </NavLink>
+            <NavLink
               to="pitches/getAll"
               className={({ isActive }) =>
                 `nav-item ${isActive ? "active" : ""}`
@@ -217,6 +229,18 @@ export function AdminLayout() {
                 <FaStore />
               </div>
               <div className="nav-text">Business</div>
+            </NavLink>
+            <NavLink
+              to="business/inactiveBusinesses"
+              className={({ isActive }) =>
+                `nav-item ${isActive ? "active" : ""}`
+              }
+              onClick={toggleMobileMenu}
+            >
+              <div className="nav-icon">
+                <FaClock />
+              </div>
+              <div className="nav-text">Negocios inactivos</div>
             </NavLink>
             <NavLink
               to="pitches/getAll"

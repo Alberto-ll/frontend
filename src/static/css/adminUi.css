@@ -416,6 +416,16 @@
     cursor: not-allowed;
 }
 
+/* Spinner compacto para estados de carga dentro de botones */
+.admin-btn__spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: admin-spin 0.8s linear infinite;
+}
+
 .admin-btn--soft {
     background: var(--admin-slate-50);
     color: var(--admin-slate-700);
@@ -608,6 +618,7 @@
     .admin-page,
     .admin-skeleton__block,
     .admin-loading__spinner,
+    .admin-btn__spinner,
     .loading-spinner {
         animation: none;
     }
@@ -817,6 +828,17 @@
     font-size: 0.75rem;
     font-weight: 500;
     color: var(--admin-slate-500);
+}
+
+.admin-table-link {
+    /* Verde oscurecido: contraste ~5.4:1 sobre blanco (WCAG AA >= 4.5:1) */
+    color: #1e7a3e;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.admin-table-link:hover {
+    text-decoration: underline;
 }
 
 /* ============ VISTA PREVIA DE IMAGEN ============ */

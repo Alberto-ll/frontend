@@ -10,7 +10,8 @@ import {
   FaPlus,
   FaList,
   FaUserCog,
-  FaRegCheckCircle
+  FaRegCheckCircle,
+  FaClock
 } from 'react-icons/fa';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -201,8 +202,8 @@ const AdminDashboard: React.FC = () => {
               <Link to="business/getAll/" className="admin-module-link primary">
                 <FaList /> Listado ({stats.businesses})
               </Link>
-              <Link to="inactiveBusinesses/getAll/" className="admin-module-link">
-                Inactivos
+              <Link to="business/inactiveBusinesses" className="admin-module-link">
+                <FaClock /> Inactivos
               </Link>
               <Link to="business/create/" className="admin-module-link">
                 <FaPlus /> Crear
