@@ -1,5 +1,5 @@
 export type PaymentType = 'deposit' | 'balance';
-export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type PaymentStatus = 'pending' | 'in_process' | 'approved' | 'rejected' | 'cancelled' | 'conflict';
 
 export interface Payment {
   id: number;
