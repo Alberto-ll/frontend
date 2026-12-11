@@ -181,6 +181,51 @@
   color: #6b7280;
 }
 
+/* Indicador de pago en proceso (MercadoPago in_process) */
+.reservation-in-process {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.reservation-in-process__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+  flex-shrink: 0;
+  animation: reservation-in-process-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes reservation-in-process-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* Indicador de pago con estado conflictivo (requiere soporte) */
+.reservation-conflict {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 /* Indicador de verificación de pago (polling a MercadoPago) */
 .reservation-verifying {
   display: flex;

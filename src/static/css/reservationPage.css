@@ -862,6 +862,15 @@
   line-height: 1.45;
 }
 
+/* Advertencia: el pago quedó en revisión manual y requiere contactar a soporte
+   (mismo tono naranja que `.deposit-notice`). */
+.payment-status-message--warning {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-left: 5px solid #b45309;
+  color: #92400e;
+}
+
 /* Aviso informativo: la seña no es reembolsable.
    Se usa tanto en el formulario como en el hold de pago; la única definición
    evita duplicar declaraciones (no existen reglas de `.deposit-notice` en otros

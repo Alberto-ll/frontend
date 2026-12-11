@@ -23,6 +23,7 @@ export default function MyReservations() {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<boolean>(false);
     const [ratingModal, setRatingModal] = useState<{id: number, rating: number} | null>(null);
+    const [cancelModal, setCancelModal] = useState<{ id: number; inProcess: boolean; submitting: boolean } | null>(null);
     const { userData } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
@@ -65,7 +66,12 @@ export default function MyReservations() {
     // esta pantalla. Solo se verifican reservas que todavía esperan un pago.
     const pendingPaymentIds = useMemo(
         () => (data ?? [])
-            .filter((reservation) => AWAITING_PAYMENT_STATUSES.includes(reservation.status ?? 'pendiente_pago'))
+            .filter((reservation) =>
+                AWAITING_PAYMENT_STATUSES.includes(reservation.status ?? 'pendiente_pago') ||
+                // Un pago in_process puede seguir esperando resolución aunque la
+                // reserva ya haya cambiado de estado por otro camino.
+                (reservation.payments ?? []).some((payment) => payment.status === 'in_process')
+            )
             .map((reservation) => reservation.id),
         [data]
     );
@@ -80,6 +86,11 @@ export default function MyReservations() {
         if (result.state === 'rejected' && userData?.id) {
             void findAllFromUser(userData.id, true);
         }
+        // Pago en revisión manual: refrescar para que la tarjeta muestre el
+        // estado conflictivo y deje de ofrecer reintentar el cobro.
+        if (result.state === 'conflict' && userData?.id) {
+            void findAllFromUser(userData.id, true);
+        }
     }, [findAllFromUser, showNotification, userData]);
 
     const paymentVerifications = usePaymentVerification(pendingPaymentIds, {
@@ -88,21 +99,38 @@ export default function MyReservations() {
         onResolved: handlePaymentResolved,
     });
 
-    const handleCancel = useCallback(async (id: number) => {
-        if (!confirm("¿Estas seguro que quieres cancelar la reserva?")) return;
+    const handleCancel = useCallback((id: number) => {
+        const reservation = data?.find((item) => item.id === id);
+        const inProcess =
+            paymentVerifications[id]?.state === 'in_process' ||
+            Boolean(reservation?.payments?.some((payment) => payment.status === 'in_process'));
+        setCancelModal({ id, inProcess, submitting: false });
+    }, [data, paymentVerifications]);
+
+    const confirmCancel = useCallback(async () => {
+        if (!cancelModal) return;
+        setCancelModal((prev) => (prev ? { ...prev, submitting: true } : null));
         try {
-            setLoading(true);
-            await reservationService.cancel(id);
+            await reservationService.cancel(cancelModal.id, { force: cancelModal.inProcess });
             showNotification('Reserva cancelada con éxito!', 'success');
+            setCancelModal(null);
             if (userData?.id) {
                 await findAllFromUser(userData.id);
             }
         } catch (error) {
+            const body = error as { _status?: number; code?: string } | null;
+            // El backend retiene la cancelación si detecta un pago in_process
+            // que el frontend todavía no conocía: se muestra la advertencia y
+            // se exige una segunda confirmación con force:true.
+            if (body?._status === 409 && body?.code === 'PAYMENT_IN_PROCESS') {
+                setCancelModal((prev) => (prev ? { ...prev, inProcess: true, submitting: false } : null));
+                showNotification('Tenés un pago en proceso. Confirmá la cancelación para continuar.', 'warning');
+                return;
+            }
             showNotification(errorHandler(error), 'error');
-        } finally {
-            setLoading(false);
+            setCancelModal((prev) => (prev ? { ...prev, submitting: false } : null));
         }
-    }, [findAllFromUser, showNotification, userData]);
+    }, [cancelModal, findAllFromUser, showNotification, userData]);
 
   const handleRateClick = (id: number) => {
     setRatingModal({ id, rating: 0 });
@@ -175,9 +203,67 @@ export default function MyReservations() {
                             onCancel={handleCancel}
                             onRate={handleRateClick}
                             verifyingPayment={paymentVerifications[r.id]?.state === 'verifying'}
+                            paymentInProcess={paymentVerifications[r.id]?.state === 'in_process'}
                         />
                     ))}
                 </div>
+            )}
+
+            {cancelModal && (
+              <div
+                className="rating-modal-overlay"
+                onClick={() => {
+                    if (!cancelModal.submitting) setCancelModal(null);
+                }}
+              >
+                <div
+                  className="rating-modal cancel-modal"
+                  onClick={(e) => e.stopPropagation()}
+                  role="alertdialog"
+                  aria-labelledby="cancel-modal-title"
+                >
+                  <h3 id="cancel-modal-title">
+                    {cancelModal.inProcess ? '⚠️ Pago en proceso' : 'Cancelar reserva'}
+                  </h3>
+
+                  {cancelModal.inProcess ? (
+                    <div className="cancel-modal-warning">
+                      <p>Tenés un pago en proceso. Si cancelás ahora:</p>
+                      <ul>
+                        <li>Tu reserva se liberará inmediatamente</li>
+                        <li>Tu pago puede perderse</li>
+                        <li>Recomendación: esperá unos minutos más</li>
+                      </ul>
+                      <p>¿Querés cancelar de todas formas?</p>
+                    </div>
+                  ) : (
+                    <p className="cancel-modal-question">
+                      ¿Estás seguro que querés cancelar la reserva?
+                    </p>
+                  )}
+
+                  <div className="rating-modal-actions">
+                    <button
+                      className="rating-modal-cancel cancel-modal-back"
+                      onClick={() => setCancelModal(null)}
+                      disabled={cancelModal.submitting}
+                    >
+                      Volver
+                    </button>
+                    <button
+                      className="rating-modal-submit cancel-modal-confirm"
+                      onClick={() => void confirmCancel()}
+                      disabled={cancelModal.submitting}
+                    >
+                      {cancelModal.submitting
+                        ? 'Cancelando...'
+                        : cancelModal.inProcess
+                          ? 'Cancelar de todas formas'
+                          : 'Sí, cancelar'}
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
 
             {ratingModal && (

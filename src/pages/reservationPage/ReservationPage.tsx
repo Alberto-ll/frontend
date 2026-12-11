@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FaExclamationTriangle } from 'react-icons/fa';
 import type { Business, ScheduleItem } from '../../types/businessType';
@@ -10,6 +10,7 @@ import { errorHandler } from '../../utils/errorHandler';
 import { formatDateOnly, getTodayDateOnly, getWeekdayIndexInTZ } from '../../utils/format';
 import { extractDateOnly } from '../../utils/date';
 import { resolvePaymentError } from '../../utils/paymentError';
+import { paymentConflictMessage } from '../../hooks/usePaymentVerification';
 
 // Verificación del pago de la seña mediante polling contra /check, que
 // reconcilia el pago con MercadoPago y transiciona la reserva a `confirmada`.
@@ -21,6 +22,10 @@ const PAYMENT_CONFIRMATION_REDIRECT_DELAY_MS = 2_000;
 // Ruta del listado de reservas del usuario. Es el path real registrado en App.tsx
 // (`/myReservations`); `/reservations` no existe en el router.
 const RESERVATIONS_LIST_PATH = '/myReservations';
+
+// Mensajes del estado del pago usados en la pantalla de hold.
+const PAYMENT_IN_PROCESS_MESSAGE =
+  'Tu pago está en proceso. MercadoPago todavía no confirmó el cobro, por eso mantenemos el horario reservado mientras se acredita.';
 
 // Clave de sessionStorage donde se persiste el id de la reserva en hold.
 // sessionStorage (no localStorage): el hold debe sobrevivir a F5 y a reabrir
@@ -139,6 +144,15 @@ export default function ReservePitchPageMakeReservation() {
   const [paymentStarted, setPaymentStarted] = useState<boolean>(false);
   // `true` entre la detección de `confirmada` y la navegación a Mis reservas.
   const [paymentConfirmed, setPaymentConfirmed] = useState<boolean>(false);
+  // Un Payment `in_process` implica que MercadoPago está procesando el cobro:
+  // se oculta "Pagar seña" para no duplicar el pago y se mantiene el aviso.
+  const [paymentInProcess, setPaymentInProcess] = useState<boolean>(false);
+  // Un Payment `conflict` requiere intervención manual: se informa y se
+  // mantiene visible el estado para que el usuario contacte a soporte.
+  const [paymentConflict, setPaymentConflict] = useState<boolean>(false);
+  // Evita repetir la verificación previa a navegar cuando el hold vence: se
+  // guarda el id de la reserva ya verificada (se reevalúa para otra reserva).
+  const holdReleaseCheckedRef = useRef<number | null>(null);
 
   const getScheduleForDate = useCallback((schedule: ScheduleItem[] | undefined, dateStr: string): { open: string; close: string } | null => {
     if (!schedule || schedule.length !== 7 || !dateStr) return null;
@@ -352,6 +366,18 @@ export default function ReservePitchPageMakeReservation() {
     writeStoredHoldReservationId(createdReservationId);
   }, [createdReservationId]);
 
+  /**
+   * Limitación conocida: Restauración de conflicto en reservas no pendientes
+   *
+   * Si la reserva no está en 'pendiente_pago' pero tiene un pago en 'conflict',
+   * esta pantalla no lo muestra. El conflicto se comunica en:
+   * - Mis reservas (ReservationCard muestra "Estado de pago conflictivo")
+   * - PaymentResultPage (si el usuario llega ahí)
+   *
+   * Justificación: ReservationPage es transitoria y está diseñada para el flujo
+   * de pago activo. No agregamos complejidad para un caso edge.
+   */
+
   // Rehidrata el hold desde sessionStorage al montar la pantalla (F5 o
   // reapertura de la pestaña). Solo se restaura si la reserva sigue esperando
   // la seña y pertenece a la cancha de la ruta; cualquier otro estado limpia
@@ -379,6 +405,18 @@ export default function ReservePitchPageMakeReservation() {
         if (reservation.status !== 'pendiente_pago' || !belongsToRoute) {
           clearStoredHoldReservationId();
           return;
+        }
+
+        const hasInProcess = snapshot.payments.some(
+          (payment) => payment.status === 'in_process'
+        );
+        const hasConflict = snapshot.payments.some(
+          (payment) => payment.status === 'conflict'
+        );
+        setPaymentInProcess(hasInProcess);
+        setPaymentConflict(hasConflict);
+        if (hasInProcess) {
+          setPaymentStatusMessage(PAYMENT_IN_PROCESS_MESSAGE);
         }
 
         setCreatedReservation({
@@ -476,14 +514,68 @@ export default function ReservePitchPageMakeReservation() {
   // Si el hold vence, liberar la pantalla y avisar en Mis reservas.
   // Se omite si el pago ya fue confirmado: en ese caso navega el efecto de
   // confirmación tras mostrar "Seña realizada".
+  //
+  // Antes de navegar como "expirada" se consulta /check: si MercadoPago todavía
+  // tiene un pago `in_process`, el backend retiene la reserva (no libera el
+  // slot) y la pantalla debe seguir esperando la acreditación, no anunciar una
+  // expiración que no ocurrió.
   useEffect(() => {
     if (paymentConfirmed) return;
-    if (createdReservation && remainingMs !== null && remainingMs <= 0) {
-      clearStoredHoldReservationId();
-      navigate(RESERVATIONS_LIST_PATH, {
-        state: { reservationMessage: 'La reserva expiró porque no se pagó la seña a tiempo.' },
-      });
-    }
+    if (!createdReservation || remainingMs === null || remainingMs > 0) return;
+    if (holdReleaseCheckedRef.current === createdReservation.id) return;
+    holdReleaseCheckedRef.current = createdReservation.id;
+
+    let cancelled = false;
+
+    const verifyBeforeRelease = async (): Promise<void> => {
+      try {
+        const snapshot = await paymentService.checkPayment(createdReservation.id);
+        if (cancelled) return;
+
+        const hasInProcess = snapshot.payments.some(
+          (payment) => payment.status === 'in_process'
+        );
+        const hasConflict = snapshot.payments.some(
+          (payment) => payment.status === 'conflict'
+        );
+        setPaymentInProcess(hasInProcess);
+        setPaymentConflict(hasConflict);
+
+        if (hasConflict) {
+          return;
+        }
+
+        if (hasInProcess) {
+          // El cobro puede acreditarse: no se navega como expirada. El polling
+          // (si el usuario inició el pago) sigue hasta que MP resuelva.
+          setPaymentStatusMessage(PAYMENT_IN_PROCESS_MESSAGE);
+          return;
+        }
+
+        clearStoredHoldReservationId();
+        navigate(RESERVATIONS_LIST_PATH, {
+          state: { reservationMessage: 'La reserva expiró porque no se pagó la seña a tiempo.' },
+        });
+      } catch {
+        if (cancelled) return;
+        // Si no se puede verificar, se mantiene el comportamiento previo.
+        clearStoredHoldReservationId();
+        navigate(RESERVATIONS_LIST_PATH, {
+          state: { reservationMessage: 'La reserva expiró porque no se pagó la seña a tiempo.' },
+        });
+      }
+    };
+
+    void verifyBeforeRelease();
+
+    return () => {
+      cancelled = true;
+      // Permite reintentar si el efecto se vuelve a montar (StrictMode en dev)
+      // antes de que la verificación resuelva.
+      if (holdReleaseCheckedRef.current === createdReservation.id) {
+        holdReleaseCheckedRef.current = null;
+      }
+    };
   }, [createdReservation, remainingMs, paymentConfirmed, navigate]);
 
   // Polling del estado de la reserva mientras se espera la seña.
@@ -527,10 +619,36 @@ export default function ReservePitchPageMakeReservation() {
         const snapshot = await paymentService.checkPayment(createdReservationId);
         if (cancelled) return;
 
+        const hasInProcess = snapshot.payments.some(
+          (payment) => payment.status === 'in_process'
+        );
+        const hasConflict = snapshot.payments.some(
+          (payment) => payment.status === 'conflict'
+        );
+        setPaymentInProcess(hasInProcess);
+        setPaymentConflict(hasConflict);
+
+        // Un pago en `conflict` requiere intervención manual: no cambia solo,
+        // así que el polling se detiene (no tiene sentido seguir consultando) y
+        // se muestra el aviso con el id de reserva para contactar a soporte.
+        if (hasConflict) {
+          stopPolling();
+          setVerifyingPayment(false);
+          setPaymentStatusMessage(null);
+          return;
+        }
+
         const status = snapshot.reservation.status;
 
         // Sigue esperando la seña: el polling continúa.
         if (status === 'pendiente_pago') {
+          if (!hasConflict && hasInProcess) {
+            setPaymentStatusMessage(PAYMENT_IN_PROCESS_MESSAGE);
+          } else if (!hasInProcess) {
+            // El cobro en proceso se resolvió (rechazado/cancelado) sin que la
+            // reserva cambie de estado: se limpia el aviso obsoleto.
+            setPaymentStatusMessage(null);
+          }
           setVerifyingPayment(true);
           return;
         }
@@ -678,6 +796,8 @@ export default function ReservePitchPageMakeReservation() {
       // Reserva nueva: el polling del pago debe esperar un nuevo clic en pagar.
       setPaymentStarted(false);
       setPaymentConfirmed(false);
+      setPaymentInProcess(false);
+      setPaymentConflict(false);
 
       setCreatedReservation({
         id: created.id,
@@ -866,6 +986,12 @@ export default function ReservePitchPageMakeReservation() {
             )
           )}
 
+          {paymentConflict && (
+            <div className="payment-status-message payment-status-message--warning" role="alert">
+              {paymentConflictMessage(createdReservation.id)}
+            </div>
+          )}
+
           {paymentStatusMessage && (
             <div className="payment-status-message" role="alert">
               {paymentStatusMessage}
@@ -936,25 +1062,27 @@ export default function ReservePitchPageMakeReservation() {
             >
               Ver mis reservas
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handlePayDeposit}
-              disabled={paying || preparingPayment || holdExpired || paymentConfirmed || createdReservation.depositAmount === null}
-            >
-              {paying || preparingPayment ? (
-                <>
-                  <span className="button-spinner"></span>
-                  {paying ? 'Iniciando pago...' : 'Preparando pago...'}
-                </>
-              ) : paymentConfirmed ? (
-                'Seña realizada'
-              ) : createdReservation.depositAmount !== null ? (
-                `Pagar seña ($${createdReservation.depositAmount})`
-              ) : (
-                'Pagar seña'
-              )}
-            </button>
+            {!paymentInProcess && !paymentConflict && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handlePayDeposit}
+                disabled={paying || preparingPayment || holdExpired || paymentConfirmed || createdReservation.depositAmount === null}
+              >
+                {paying || preparingPayment ? (
+                  <>
+                    <span className="button-spinner"></span>
+                    {paying ? 'Iniciando pago...' : 'Preparando pago...'}
+                  </>
+                ) : paymentConfirmed ? (
+                  'Seña realizada'
+                ) : createdReservation.depositAmount !== null ? (
+                  `Pagar seña ($${createdReservation.depositAmount})`
+                ) : (
+                  'Pagar seña'
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>

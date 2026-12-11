@@ -15,6 +15,8 @@ interface ReservationCardProps {
   onRate?: (id: number) => void;
   /** true mientras se verifica en MercadoPago el pago de esta reserva. */
   verifyingPayment?: boolean;
+  /** true si el polling detectó un cobro in_process (puede no estar en `reservation.payments`). */
+  paymentInProcess?: boolean;
 }
 
 interface LayoutContext {
@@ -61,6 +63,7 @@ const ReservationCard: React.FC<ReservationCardProps> = ({
   onCancel,
   onRate,
   verifyingPayment = false,
+  paymentInProcess = false,
 }) => {
   const context = useOutletContext<LayoutContext | null>();
   const navigate = useNavigate();
@@ -115,9 +118,35 @@ const ReservationCard: React.FC<ReservationCardProps> = ({
       ? Math.round((reservation.totalAmount - reservation.depositAmount) * 100) / 100
       : null;
 
-  const canPayDeposit = status === 'pendiente_pago' && !holdExpired && depositAmount !== null;
-  const canPayBalance = status === 'listo_pagar' && balanceAmount !== null;
-  const canCancel = CANCELLABLE_STATUSES.includes(status) && !(status === 'pendiente_pago' && holdExpired);
+  // Un cobro iniciado en MercadoPago todavía puede acreditarse: se muestra un
+  // aviso persistente y la cancelación pedirá confirmación explícita.
+  const storedInProcessPayment = reservation.payments?.find(
+    (payment) => payment.status === 'in_process'
+  );
+  const showInProcess = paymentInProcess || Boolean(storedInProcessPayment);
+  // Un pago en estado conflictivo requiere intervención manual: no se ofrece
+  // reintentar el cobro, solo se informa el problema.
+  const storedConflictPayment = reservation.payments?.find(
+    (payment) => payment.status === 'conflict'
+  );
+  const showConflict = Boolean(storedConflictPayment);
+
+  // Con un pago in_process o conflictivo no se vuelve a ofrecer "Pagar seña":
+  // el cobro ya está siendo procesado por MercadoPago (o requiere revisión
+  // manual) y reintentarlo duplicaría el pago.
+  const canPayDeposit =
+    status === 'pendiente_pago' &&
+    !holdExpired &&
+    depositAmount !== null &&
+    !showInProcess &&
+    !showConflict;
+  const canPayBalance =
+    status === 'listo_pagar' && balanceAmount !== null && !showInProcess && !showConflict;
+  // El hold vence a los 10 min, pero un pago in_process mantiene la reserva
+  // pendiente de pago: en ese caso se permite cancelar (con advertencia).
+  const canCancel =
+    CANCELLABLE_STATUSES.includes(status) &&
+    (!(status === 'pendiente_pago' && holdExpired) || showInProcess);
   const canRate = status === 'completada' && !reservation.pitchRating;
 
   const startPayment = async (type: 'deposit' | 'balance'): Promise<void> => {
@@ -209,6 +238,17 @@ const ReservationCard: React.FC<ReservationCardProps> = ({
                   ? `Pagá la seña en ${formatCountdown(remainingMs)}`
                   : 'Pagá la seña para mantener el horario'}
             </span>
+          </div>
+        )}
+        {showInProcess && (
+          <div className="reservation-in-process" role="status" aria-live="polite">
+            <span className="reservation-in-process__dot" aria-hidden="true" />
+            <span>Pago en proceso. MercadoPago todavía no confirmó el cobro.</span>
+          </div>
+        )}
+        {storedConflictPayment && (
+          <div className="reservation-conflict" role="alert">
+            <span>Estado de pago conflictivo - contactar soporte</span>
           </div>
         )}
         {verifyingPayment && (

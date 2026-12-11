@@ -42,10 +42,20 @@ const VIEW_COPY: Record<
     message: 'Verificá el estado en Mis reservas.',
     tone: 'pending',
   },
+  in_process: {
+    title: 'Tu pago está en proceso',
+    message: 'MercadoPago todavía no confirmó el cobro. Verificá el estado en Mis reservas en unos minutos.',
+    tone: 'pending',
+  },
   rejected: {
     title: 'El pago no se completó',
     message: 'MercadoPago rechazó el pago. Podés intentarlo de nuevo desde Mis reservas.',
     tone: 'rejected',
+  },
+  conflict: {
+    title: 'Tu pago está siendo revisado',
+    message: 'El cobro quedó en revisión manual. Contactá a soporte con el ID de tu reserva.',
+    tone: 'conflict',
   },
   error: {
     title: 'No pudimos verificar el estado del pago',
@@ -108,8 +118,9 @@ export default function PaymentResultPage() {
           <>
             <div className="payment-result-icon">
               {state === 'approved' && <FaCheckCircle size={44} />}
-              {state === 'pending' && <FaHourglassHalf size={44} />}
+              {(state === 'pending' || state === 'in_process') && <FaHourglassHalf size={44} />}
               {state === 'rejected' && <FaTimesCircle size={44} />}
+              {state === 'conflict' && <FaExclamationTriangle size={44} />}
               {(state === 'error' || state === 'invalid') && <FaExclamationTriangle size={44} />}
             </div>
             <h1 className="payment-result-title">{VIEW_COPY[state].title}</h1>

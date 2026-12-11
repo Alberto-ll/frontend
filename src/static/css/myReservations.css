@@ -155,6 +155,61 @@
   font-weight: 700;
 }
 
+/* Modal de cancelación (advertencia por pago in_process) */
+.cancel-modal {
+  max-width: 440px;
+}
+
+.cancel-modal-warning {
+  text-align: left;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 10px;
+  padding: 0.9rem 1.1rem;
+  color: #9a3412;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+}
+
+.cancel-modal-warning p {
+  margin: 0 0 0.5rem;
+}
+
+.cancel-modal-warning p:last-child {
+  margin-bottom: 0;
+  font-weight: 700;
+}
+
+.cancel-modal-warning ul {
+  margin: 0 0 0.5rem 1.1rem;
+  padding: 0;
+}
+
+.cancel-modal-question {
+  color: #4b5563;
+  font-size: 0.95rem;
+  margin: 0 0 1.5rem;
+}
+
+.rating-modal-submit.cancel-modal-confirm {
+  background: #dc2626;
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.3);
+}
+
+.rating-modal-submit.cancel-modal-confirm:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.rating-modal-cancel.cancel-modal-back {
+  background: #6b7280;
+  box-shadow: 0 4px 10px rgba(107, 114, 128, 0.25);
+}
+
+.rating-modal-cancel.cancel-modal-back:hover {
+  background: #4b5563;
+}
+
 .rating-modal-stars {
   display: flex;
   justify-content: center;
