@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { FaEdit, FaEye, FaFutbol, FaStar, FaTrash } from 'react-icons/fa';
 import type { Pitch } from '../../../types/pitchType';
-import DeleteConfirm from '../../../components/DeleteConfirm';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import Toast from '../../../components/Toast';
 import AdminEmptyState from '../../../components/admin/AdminEmptyState';
 import AdminPageHeader from '../../../components/admin/AdminPageHeader';
@@ -36,12 +36,8 @@ export default function PitchGetAll() {
         message: '',
         type: 'success' as 'success' | 'error' | 'warning' | 'info'
     });
-    const [deleteModal, setDeleteModal] = useState({
-        isOpen: false,
-        pitchId: null as number | null,
-        pitchName: '',
-        isLoading: false
-    });
+    const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean; id?: number; name?: string }>({ isOpen: false });
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'info') => {
         setToast({ isVisible: true, message, type });
@@ -73,37 +69,29 @@ export default function PitchGetAll() {
     };
 
     const handleDeleteClick = (pitchId: number, pitchName: string) => {
-        setDeleteModal({
-            isOpen: true,
-            pitchId,
-            pitchName,
-            isLoading: false,
-        });
+        setConfirmDelete({ isOpen: true, id: pitchId, name: pitchName });
     };
 
     const handleCancelDelete = () => {
-        setDeleteModal({
-            isOpen: false,
-            pitchId: null,
-            pitchName: '',
-            isLoading: false,
-        });
+        setConfirmDelete({ isOpen: false });
     };
 
     const handleConfirmDelete = async () => {
-        if (!deleteModal.pitchId) return;
+        if (!confirmDelete.id || isDeleting) return;
+
+        setIsDeleting(true);
 
         try {
-            setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+            await pitchService.remove(confirmDelete.id);
 
-            await pitchService.remove(deleteModal.pitchId);
-
-            setData((prev) => prev.filter((pitch) => pitch.id !== deleteModal.pitchId));
-            handleCancelDelete();
+            setData((prev) => prev.filter((pitch) => pitch.id !== confirmDelete.id));
+            setConfirmDelete({ isOpen: false });
             showToast('Cancha eliminada con éxito', 'success');
         } catch (err) {
-            setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+            setConfirmDelete({ isOpen: false });
             showToast('Error al eliminar cancha: ' + (err instanceof Error ? err.message : 'Error desconocido'), 'error');
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -211,16 +199,21 @@ export default function PitchGetAll() {
                 onClose={hideToast}
                 duration={4000}
             />
-            <DeleteConfirm
-                isOpen={deleteModal.isOpen}
+            <ConfirmDialog
+                isOpen={confirmDelete.isOpen}
+                type="danger"
                 title="Confirmar Eliminación de Cancha"
-                message="¿Estás seguro de que quieres eliminar esta cancha?"
-                itemName={deleteModal.pitchName}
+                message={
+                    confirmDelete.name
+                        ? `¿Estás seguro de que quieres eliminar la cancha "${confirmDelete.name}"? Esta acción no se puede deshacer.`
+                        : "¿Estás seguro de que quieres eliminar esta cancha? Esta acción no se puede deshacer."
+                }
                 onConfirm={handleConfirmDelete}
                 onCancel={handleCancelDelete}
                 confirmText="Eliminar Cancha"
                 cancelText="Cancelar"
-                isLoading={deleteModal.isLoading}
+                isLoading={isDeleting}
+                loadingText="Eliminando..."
             />
 
             <AdminPageHeader

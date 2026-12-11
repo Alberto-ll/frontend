@@ -5,7 +5,7 @@ import { FaEdit, FaStar, FaTrash } from "react-icons/fa";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader";
 import ErrorBanner from "../../../components/admin/ErrorBanner";
 import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
-import DeleteConfirm from "../../../components/DeleteConfirm";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { errorHandler } from "../../../utils/errorHandler";
 import { pitchService } from "../../../services";
 import "../../../static/css/adminUi.css";
@@ -15,10 +15,8 @@ export default function PitchGetOne() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchId, setSearchId] = useState<string>("");
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    isLoading: false,
-  });
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean }>({ isOpen: false });
+  const [isDeleting, setIsDeleting] = useState(false);
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
 
@@ -60,27 +58,30 @@ export default function PitchGetOne() {
   };
 
   const handleDeleteClick = () => {
-    setDeleteModal({ isOpen: true, isLoading: false });
+    setConfirmDelete({ isOpen: true });
   };
 
   const handleCancelDelete = () => {
-    setDeleteModal({ isOpen: false, isLoading: false });
+    setConfirmDelete({ isOpen: false });
   };
 
   const handleConfirmDelete = async () => {
-    if (!data) return;
+    if (!data || isDeleting) return;
 
     try {
-      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      setIsDeleting(true);
       await pitchService.remove(data.id);
+      setConfirmDelete({ isOpen: false });
       showNotification("Cancha eliminada con éxito", "success");
       navigate("/admin/pitches/getAll");
     } catch (err) {
-      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+      setConfirmDelete({ isOpen: false });
       showNotification(
         "Error al eliminar cancha: " + errorHandler(err),
         "error",
       );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -139,16 +140,21 @@ export default function PitchGetOne() {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={deleteModal.isOpen}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Confirmar Eliminación de Cancha"
-        message="¿Estás seguro de que quieres eliminar esta cancha? Esta acción no se puede deshacer."
-        itemName={data ? `Cancha #${data.id}` : undefined}
+        message={
+          data
+            ? `¿Estás seguro de que quieres eliminar la cancha #${data.id}? Esta acción no se puede deshacer.`
+            : "¿Estás seguro de que quieres eliminar esta cancha? Esta acción no se puede deshacer."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Cancha"
         cancelText="Cancelar"
-        isLoading={deleteModal.isLoading}
+        isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader
