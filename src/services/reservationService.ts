@@ -47,8 +47,18 @@ export async function update(id: number | string, data: Partial<Reservation>): P
   return api.put<Reservation>(`/api/reservations/update/${id}`, data);
 }
 
-export async function cancel(id: number | string): Promise<Reservation> {
-  return api.put<Reservation>(`/api/reservations/cancel/${id}`);
+/**
+ * Cancela una reserva. `force` confirma la cancelación cuando el backend
+ * detecta un pago `in_process` (409 PAYMENT_IN_PROCESS sin el flag).
+ */
+export async function cancel(
+  id: number | string,
+  options?: { force?: boolean }
+): Promise<Reservation> {
+  return api.put<Reservation>(
+    `/api/reservations/cancel/${id}`,
+    options?.force ? { force: true } : undefined
+  );
 }
 
 /**
