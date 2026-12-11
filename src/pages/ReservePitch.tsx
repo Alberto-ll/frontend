@@ -58,15 +58,6 @@ const ReservePitchPage: React.FC = () => {
       const pitchesData = await pitchService.getActive(params, { signal: abortRef.current.signal }) as ReservePitch[];
 
       setPitches(pitchesData);
-
-      if (pitchesData.length > 0) {
-        const newPriceMax = Math.ceil(Math.max(...pitchesData.map((p) => p.price)) * 1.2);
-        setFilters((prev) => {
-          if (prev.priceMax === 0) return prev;
-          if (prev.priceMax === newPriceMax) return prev;
-          return { ...prev, priceMax: newPriceMax };
-        });
-      }
     } catch (err) {
       const maybeError = err as { name?: string; _status?: number; error?: string };
       if (maybeError?.name === 'AbortError') return;
