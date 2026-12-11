@@ -4,7 +4,7 @@ import { FaEdit, FaTrash } from "react-icons/fa";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader";
 import ErrorBanner from "../../../components/admin/ErrorBanner";
 import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
-import DeleteConfirm from "../../../components/DeleteConfirm";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { localityService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
 import { formatDateTimeInTZ } from "../../../utils/format";
@@ -23,10 +23,8 @@ const LocalityDetail = () => {
   const [locality, setLocality] = useState<Locality | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    isLoading: false,
-  });
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean }>({ isOpen: false });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const fetchLocality = async () => {
@@ -55,42 +53,50 @@ const LocalityDetail = () => {
   }, [id]);
 
   const handleDeleteClick = () => {
-    setDeleteModal({ isOpen: true, isLoading: false });
+    setConfirmDelete({ isOpen: true });
   };
 
   const handleCancelDelete = () => {
-    setDeleteModal({ isOpen: false, isLoading: false });
+    setConfirmDelete({ isOpen: false });
   };
 
   const handleConfirmDelete = async () => {
-    if (!locality) return;
+    if (!locality || isDeleting) return;
 
     try {
-      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      setIsDeleting(true);
       await localityService.remove(locality.id);
+      setConfirmDelete({ isOpen: false });
       showNotification("Localidad eliminada con éxito", "success");
       navigate("/admin/localities/getAll");
     } catch (err) {
-      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+      setConfirmDelete({ isOpen: false });
       showNotification(
         "Error al eliminar localidad: " + errorHandler(err),
         "error",
       );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={deleteModal.isOpen}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Confirmar Eliminación de Localidad"
-        message="¿Estás seguro de que quieres eliminar esta localidad? Esta acción no se puede deshacer."
-        itemName={locality?.name}
+        message={
+          locality?.name
+            ? `¿Estás seguro de que quieres eliminar la localidad "${locality.name}"? Esta acción no se puede deshacer.`
+            : "¿Estás seguro de que quieres eliminar esta localidad? Esta acción no se puede deshacer."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Localidad"
         cancelText="Cancelar"
-        isLoading={deleteModal.isLoading}
+        isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader
