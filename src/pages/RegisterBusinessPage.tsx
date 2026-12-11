@@ -1,7 +1,7 @@
 import '../static/css/registerBusiness.css'
 import type { BusinessData, ScheduleItem } from '../types/businessType';
 import { Navigate, useOutletContext, useNavigate } from 'react-router';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { userService, localityService, businessService } from '../services';
 import { errorHandler } from '../utils/errorHandler';
@@ -12,6 +12,7 @@ import { FaStore, FaMapMarkerAlt, FaCity, FaPercent, FaPaperPlane, FaTimes, FaIn
 export function RegisterBusinessPage(){
     const [localidad, setLocalidad] = useState("")
     const [hasBusiness, setHasBusiness] = useState(false)
+    const hasShownNotification = useRef(false);
     const [schedule, setSchedule] = useState<ScheduleItem[]>([
         { day: 1, open: null, close: null },
         { day: 2, open: null, close: null },
@@ -31,6 +32,14 @@ export function RegisterBusinessPage(){
     const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
     const navigate = useNavigate();
     const { userData, isLoading } = useAuth();
+
+    useEffect(() => {
+        const hasBusinessCheck = userData?.category === "business_owner";
+        if (hasBusinessCheck && !hasShownNotification.current) {
+            showNotification("Usted ya tiene un negocio en su nombre", 'warning');
+            hasShownNotification.current = true;
+        }
+    }, [userData, showNotification]);
 
     useEffect(() => {
         const previousBusiness = async () =>{
@@ -68,9 +77,8 @@ export function RegisterBusinessPage(){
 
     const ownerId = userData!.id;
 
-    if(userData!.category == "business_owner"){
-        alert("Usted ya tiene un negocio en su nombre")
-        return <Navigate to="/"/> 
+    if (userData?.category === "business_owner") {
+        return <Navigate to="/" replace />;
     }
 
     const create = async (business:BusinessData) =>{

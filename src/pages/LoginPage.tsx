@@ -1,38 +1,22 @@
 import '../static/css/loginPage.css'
 import { useRef, useState } from 'react';
 import type { UserData } from '../types/userData';
-import Toast from '../components/Toast';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { errorHandler } from '../utils/errorHandler';
 import { authService } from '../services';
 import { saveAuthSession } from '../services/authSession';
 import { safeRedirect } from '../utils/safeRedirect';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams, useOutletContext } from 'react-router';
 
 
 export function LoginPage(){
     const [loginPage, changePage] = useState<boolean>(true);
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    
-    const [showToast, setShowToast] = useState(false);
-    const [toastMessage, setToastMessage] = useState('');
-    const [toastType, setToastType] = useState<'success' | 'error' | 'warning' | 'info'>('success');
+    const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
     const [isSubmitting, setIsSubmitting] = useState(false);
     // Ref para bloquear submits concurrentes antes de que el estado se actualice
     const isSubmittingRef = useRef(false);
-
-    // FUNCIÓN PARA MOSTRAR TOAST
-    const showNotification = (message: string, type: 'success' | 'error' | 'warning' | 'info') => {
-        setToastMessage(message);
-        setToastType(type);
-        setShowToast(true);
-    };
-
-    // FUNCIÓN PARA CERRAR TOAST
-    const closeToast = () => {
-        setShowToast(false);
-    };
 
     async function completeLogin(user:UserData){
         const session = await authService.login(user)
@@ -61,7 +45,7 @@ export function LoginPage(){
         setIsSubmitting(true);
         try{
             await authService.register(user as Parameters<typeof authService.register>[0])
-            alert('Usuario creado con éxito')
+            showNotification('Usuario creado con éxito', 'success')
             await completeLogin(user)
         }catch(err:unknown){
             showNotification(errorHandler(err), 'error');
@@ -171,13 +155,6 @@ export function LoginPage(){
             visible={isSubmitting}
             message={loginPage ? 'Ingresando...' : 'Creando cuenta...'}
         />
-        <Toast
-        message={toastMessage}
-        type={toastType}
-        isVisible={showToast}
-        onClose={closeToast}
-        duration={4000}
-      />
         </>
     )
 }
