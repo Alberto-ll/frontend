@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { FaEdit, FaEye, FaGift, FaTicketAlt, FaTrash } from "react-icons/fa";
 import '../../../static/css/adminUi.css';
-import DeleteConfirm from '../../../components/DeleteConfirm';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import AdminEmptyState from '../../../components/admin/AdminEmptyState';
 import AdminPageHeader from '../../../components/admin/AdminPageHeader';
 import AdminTable from '../../../components/admin/AdminTable';
@@ -121,8 +121,7 @@ export default function CouponGetAll() {
   const [error, setError] = useState<string | null>(null);
 
   // Estados para el modal de confirmación
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [couponToDelete, setCouponToDelete] = useState<Coupon | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean; id?: number; name?: string }>({ isOpen: false });
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Contexto para notificaciones Toast
@@ -158,21 +157,24 @@ export default function CouponGetAll() {
   };
 
   const handleDeleteClick = (coupon: Coupon) => {
-    setCouponToDelete(coupon);
-    setShowDeleteModal(true);
+    setConfirmDelete({
+      isOpen: true,
+      id: coupon.id,
+      name: `Cupón #${coupon.id} (${formatDiscount(coupon.discount)})`,
+    });
   };
 
   const handleConfirmDelete = async () => {
-    if (!couponToDelete || !couponToDelete.id) return;
+    if (!confirmDelete.id || isDeleting) return;
 
     setIsDeleting(true);
     try {
-      await couponService.remove(couponToDelete.id);
-      setCoupons(prev => prev.filter(c => c.id !== couponToDelete.id));
-      setShowDeleteModal(false);
-      setCouponToDelete(null);
-      showNotification(`Cupón #${couponToDelete.id} eliminado con éxito`, 'success');
+      await couponService.remove(confirmDelete.id);
+      setCoupons(prev => prev.filter(c => c.id !== confirmDelete.id));
+      setConfirmDelete({ isOpen: false });
+      showNotification(`Cupón #${confirmDelete.id} eliminado con éxito`, 'success');
     } catch (err) {
+      setConfirmDelete({ isOpen: false });
       showNotification(errorHandler(err), 'error');
     } finally {
       setIsDeleting(false);
@@ -180,8 +182,7 @@ export default function CouponGetAll() {
   };
 
   const handleCancelDelete = () => {
-    setShowDeleteModal(false);
-    setCouponToDelete(null);
+    setConfirmDelete({ isOpen: false });
   };
 
   // Orden: bienvenida activa → otros activos → expirados/no vigentes.
@@ -268,16 +269,21 @@ export default function CouponGetAll() {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={showDeleteModal}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Eliminar Cupón"
-        message="¿Estás seguro de que quieres eliminar este cupón? Esta acción no se puede deshacer."
-        itemName={couponToDelete ? `Cupón #${couponToDelete.id} (${formatDiscount(couponToDelete.discount)})` : undefined}
+        message={
+          confirmDelete.name
+            ? `¿Estás seguro de que quieres eliminar ${confirmDelete.name}? Esta acción no se puede deshacer.`
+            : "¿Estás seguro de que quieres eliminar este cupón? Esta acción no se puede deshacer."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Cupón"
         cancelText="Cancelar"
         isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader
