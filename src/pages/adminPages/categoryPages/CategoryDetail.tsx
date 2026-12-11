@@ -4,7 +4,7 @@ import { FaEdit, FaTrash } from "react-icons/fa";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader";
 import ErrorBanner from "../../../components/admin/ErrorBanner";
 import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
-import DeleteConfirm from "../../../components/DeleteConfirm";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { categoryService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
 import type { Category } from "../../../types/categoryType";
@@ -22,10 +22,8 @@ const CategoryDetail = () => {
   const [category, setCategory] = useState<Category | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    isLoading: false,
-  });
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean }>({ isOpen: false });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const fetchCategory = async () => {
@@ -54,23 +52,24 @@ const CategoryDetail = () => {
   }, [id]);
 
   const handleDeleteClick = () => {
-    setDeleteModal({ isOpen: true, isLoading: false });
+    setConfirmDelete({ isOpen: true });
   };
 
   const handleCancelDelete = () => {
-    setDeleteModal({ isOpen: false, isLoading: false });
+    setConfirmDelete({ isOpen: false });
   };
 
   const handleConfirmDelete = async () => {
-    if (!category) return;
+    if (!category || isDeleting) return;
 
     try {
-      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      setIsDeleting(true);
       await categoryService.remove(category.id);
+      setConfirmDelete({ isOpen: false });
       showNotification("Categoría eliminada con éxito", "success");
       navigate("/admin/categories/getAll");
     } catch (err) {
-      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+      setConfirmDelete({ isOpen: false });
       const errorMsg = err instanceof Error ? err.message : "";
       if (
         errorMsg.includes("foreign key") ||
@@ -87,21 +86,28 @@ const CategoryDetail = () => {
           "error",
         );
       }
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={deleteModal.isOpen}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Confirmar Eliminación de Categoría"
-        message="¿Estás seguro de que quieres eliminar esta categoría? Los usuarios asignados a esta categoría deben ser reasignados primero."
-        itemName={category?.description}
+        message={
+          category?.description
+            ? `¿Estás seguro de que quieres eliminar la categoría "${category.description}"? Los usuarios asignados a esta categoría deben ser reasignados primero.`
+            : "¿Estás seguro de que quieres eliminar esta categoría? Los usuarios asignados a esta categoría deben ser reasignados primero."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Categoría"
         cancelText="Cancelar"
-        isLoading={deleteModal.isLoading}
+        isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader

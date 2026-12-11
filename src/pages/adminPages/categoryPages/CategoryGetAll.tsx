@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { FaEdit, FaEye, FaLayerGroup, FaTrash, FaUserShield } from "react-icons/fa";
 import '../../../static/css/adminUi.css';
-import DeleteConfirm from '../../../components/DeleteConfirm';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import AdminEmptyState from '../../../components/admin/AdminEmptyState';
 import AdminPageHeader from '../../../components/admin/AdminPageHeader';
 import AdminTable from '../../../components/admin/AdminTable';
@@ -19,8 +19,7 @@ const CategoryGetAll = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Estados para el modal de confirmación
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean; id?: number; name?: string }>({ isOpen: false });
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Contexto para usar la funcion del Toast
@@ -49,32 +48,36 @@ const CategoryGetAll = () => {
   };
 
   const handleDeleteClick = (category: Category) => {
-    setCategoryToDelete(category);
-    setShowDeleteModal(true);
+    setConfirmDelete({
+      isOpen: true,
+      id: category.id,
+      name: `${category.description} (${category.usertype})`,
+    });
   };
 
   const handleConfirmDelete = async () => {
-    if (!categoryToDelete || !categoryToDelete.id) return;
+    if (!confirmDelete.id || isDeleting) return;
 
     setIsDeleting(true);
 
     try {
-      await categoryService.remove(categoryToDelete.id);
+      await categoryService.remove(confirmDelete.id);
 
       setCategories(prevCategories =>
-        prevCategories.filter(category => category.id !== categoryToDelete.id)
+        prevCategories.filter(category => category.id !== confirmDelete.id)
       );
 
-      setShowDeleteModal(false);
-      setCategoryToDelete(null);
+      setConfirmDelete({ isOpen: false });
 
       showNotification(
-        `Categoría "${categoryToDelete.description}" eliminada con éxito`,
+        `Categoría "${confirmDelete.name}" eliminada con éxito`,
         'success'
       );
 
     } catch (err) {
       console.error('Error al eliminar categoría:', err);
+
+      setConfirmDelete({ isOpen: false });
 
       const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
 
@@ -88,8 +91,7 @@ const CategoryGetAll = () => {
   };
 
   const handleCancelDelete = () => {
-    setShowDeleteModal(false);
-    setCategoryToDelete(null);
+    setConfirmDelete({ isOpen: false });
   };
 
   const usertypeCount = useMemo(
@@ -155,16 +157,21 @@ const CategoryGetAll = () => {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={showDeleteModal}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Eliminar Categoría"
-        message="¿Estás seguro de que quieres eliminar esta categoría? Esta acción afectará a todos los usuarios asociados."
-        itemName={categoryToDelete ? `${categoryToDelete.description} (${categoryToDelete.usertype})` : undefined}
+        message={
+          confirmDelete.name
+            ? `¿Estás seguro de que quieres eliminar la categoría "${confirmDelete.name}"? Esta acción afectará a todos los usuarios asociados.`
+            : "¿Estás seguro de que quieres eliminar esta categoría? Esta acción afectará a todos los usuarios asociados."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Categoría"
         cancelText="Cancelar"
         isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader
