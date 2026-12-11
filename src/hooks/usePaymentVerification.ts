@@ -15,7 +15,23 @@ import { resolvePaymentError } from '../utils/paymentError';
  * "Mis reservas" usen la misma lógica y se limpien al desmontar.
  */
 
-export type PaymentVerificationState = 'verifying' | 'approved' | 'rejected' | 'pending' | 'error';
+export type PaymentVerificationState =
+  | 'verifying'
+  | 'approved'
+  | 'rejected'
+  | 'in_process'
+  | 'conflict'
+  | 'pending'
+  | 'error';
+
+/**
+ * Mensaje para un `Payment` en estado `conflict`: el cobro quedó en revisión
+ * manual y solo soporte puede resolverlo. Se comparte para que todas las
+ * pantallas informen lo mismo, siempre con el id de reserva como referencia.
+ */
+export function paymentConflictMessage(reservationId: number): string {
+  return `Tu pago está siendo revisado. Por favor contactá a soporte con el ID de tu reserva: ${reservationId}`;
+}
 
 export interface PaymentVerificationResult {
   state: PaymentVerificationState;
@@ -63,9 +79,15 @@ function errorMessage(error: unknown): string {
  *
  * Una reserva se considera resuelta cuando:
  *  - aparece un `Payment` con estado `approved`;
+ *  - aparece un `Payment` con estado `conflict` (requiere revisión manual:
+ *    no cambia solo, así que el polling se detiene y se reporta);
  *  - la reserva dejó de estar en `pendiente_pago` / `listo_pagar`;
  *  - la consulta falla (estado `error`);
  *  - se alcanza el timeout (estado `pending`).
+ *
+ * Si aparece un `Payment` en `in_process`, se refleja ese estado pero la
+ * reserva NO se resuelve: se sigue consultando hasta la acreditación o el
+ * timeout (nunca se reporta como expirada mientras el pago esté en proceso).
  *
  * Cada reserva se resuelve una sola vez: los ids resueltos no se vuelven a
  * consultar aunque la lista de entrada cambie.
@@ -100,6 +122,11 @@ export function usePaymentVerification(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     const inFlight = new Set<number>();
+    // Último snapshot observado por reserva. Al agotarse el timeout el estado
+    // final se deriva de ese snapshot (no se acumula el indicador in_process),
+    // así un pago que pasó de in_process a rejected no se reporta como
+    // in_process.
+    const lastSnapshots = new Map<number, PaymentSnapshot>();
 
     setResults((prev) => {
       const next = { ...prev };
@@ -122,8 +149,30 @@ export function usePaymentVerification(
         const snapshot = await paymentService.checkPayment(id);
         if (cancelled || resolvedIdsRef.current.has(id)) return;
 
+        lastSnapshots.set(id, snapshot);
+
+        // Un `Payment` en `conflict` requiere intervención manual (ej: aprobado
+        // pero la reserva ya no admitía la transición): no vuelve a cambiar por
+        // sí solo, así que se detiene el polling y se informa para que el
+        // usuario contacte a soporte con el id de su reserva. Se evalúa antes
+        // que `approved` para no enmascarar un conflicto cuando conviven ambos
+        // estados (ej: seña aprobada + saldo en conflicto).
+        if (snapshot.payments.some((payment) => payment.status === 'conflict')) {
+          finish(id, { state: 'conflict', snapshot, message: paymentConflictMessage(id) });
+          return;
+        }
+
         if (snapshot.payments.some((payment) => payment.status === 'approved')) {
           finish(id, { state: 'approved', snapshot });
+          return;
+        }
+
+        // Un cobro iniciado en MercadoPago todavía puede acreditarse. Se
+        // refleja `in_process` SIN resolver la reserva: el polling continúa
+        // hasta que se acredite o se agote el timeout. Nunca se reporta como
+        // expirada/rechazada mientras el pago esté en proceso.
+        if (snapshot.payments.some((payment) => payment.status === 'in_process')) {
+          setResults((prev) => ({ ...prev, [id]: { state: 'in_process', snapshot } }));
           return;
         }
 
@@ -188,7 +237,12 @@ export function usePaymentVerification(
     deadlineTimer = setTimeout(() => {
       if (cancelled) return;
       for (const id of pendingIds) {
-        if (!resolvedIdsRef.current.has(id)) finish(id, { state: 'pending' });
+        if (!resolvedIdsRef.current.has(id)) {
+          const lastSnapshot = lastSnapshots.get(id);
+          const hasInProcess =
+            lastSnapshot?.payments.some((payment) => payment.status === 'in_process') ?? false;
+          finish(id, hasInProcess ? { state: 'in_process' } : { state: 'pending' });
+        }
       }
       stop();
     }, timeoutMs);
