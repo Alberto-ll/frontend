@@ -11,6 +11,7 @@ import AdminTable from '../../../components/admin/AdminTable';
 import ErrorBanner from '../../../components/admin/ErrorBanner';
 import LoadingSkeleton from '../../../components/admin/LoadingSkeleton';
 import StatCard from '../../../components/admin/StatCard';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import type { AdminTableColumn } from '../../../components/admin/AdminTable';
 import type { Locality } from '../../../types/localityType';
 import type { User } from '../../../types/userType';
@@ -22,6 +23,8 @@ export default function InactiveBusinesses() {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<boolean>(false);
     const [activatingId, setActivatingId] = useState<number | null>(null);
+    const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; businessId?: number } | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
 
@@ -128,10 +131,22 @@ export default function InactiveBusinesses() {
         }
     }
 
-    const handleActivateSubmit = (businessId: number) => {
-        if (confirm("¿Estás seguro que quieres habilitar este negocio?")) {
-            activateBusiness(businessId);
+    const handleEnableConfirm = async () => {
+        if (!confirmDialog?.businessId || isSubmitting) return;
+
+        setIsSubmitting(true);
+        try {
+            await activateBusiness(confirmDialog.businessId);
+            setConfirmDialog(null);
+        } catch (error) {
+            showNotification(errorHandler(error), 'error');
+        } finally {
+            setIsSubmitting(false);
         }
+    };
+
+    const handleActivateSubmit = (businessId: number) => {
+        setConfirmDialog({ isOpen: true, businessId });
     };
 
     // Función para formatear el porcentaje de depósito
@@ -288,6 +303,18 @@ export default function InactiveBusinesses() {
                             message="Todos los negocios registrados se encuentran habilitados."
                         />
                     }
+                />
+            )}
+
+            {confirmDialog && (
+                <ConfirmDialog
+                    isOpen={confirmDialog.isOpen}
+                    title="Habilitar negocio"
+                    message="¿Estás seguro que quieres habilitar este negocio?"
+                    type="warning"
+                    onConfirm={handleEnableConfirm}
+                    onCancel={() => setConfirmDialog(null)}
+                    isLoading={isSubmitting}
                 />
             )}
         </div>

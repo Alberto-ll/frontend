@@ -84,7 +84,7 @@ describe('InactiveBusinesses', () => {
     expect(screen.queryByText('Negocios inactivos')).not.toBeInTheDocument();
   });
 
-  it('muestra la carga solo en la fila que se habilita', async () => {
+  it('muestra el ConfirmDialog y habilita al confirmar', async () => {
     vi.mocked(businessService.findInactive).mockResolvedValue([
       makeBusiness({ id: 1, businessName: 'Complejo Uno' }),
       makeBusiness({ id: 2, businessName: 'Complejo Dos' }),
@@ -96,14 +96,22 @@ describe('InactiveBusinesses', () => {
         resolveActivate = resolve;
       }),
     );
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     const user = userEvent.setup();
     renderPage();
 
+    // Click en el botón Habilitar — abre el ConfirmDialog
     await user.click(await screen.findByRole('button', { name: /Habilitar negocio Complejo Uno/ }));
 
-    const activatingButton = screen.getByRole('button', { name: /Habilitando negocio Complejo Uno/ });
+    // Debe aparecer el ConfirmDialog
+    expect(await screen.findByText('Habilitar negocio')).toBeInTheDocument();
+    expect(screen.getByText(/¿Estás seguro que quieres habilitar este negocio/)).toBeInTheDocument();
+
+    // Click en el botón de confirmar del diálogo
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    // Ahora el botón de la fila debería estar en estado "Habilitando..."
+    const activatingButton = await screen.findByRole('button', { name: /Habilitando negocio Complejo Uno/ });
     expect(activatingButton).toBeDisabled();
     expect(activatingButton).toHaveTextContent('Habilitando...');
     expect(screen.getByRole('button', { name: /Habilitar negocio Complejo Dos/ })).toBeEnabled();
@@ -119,15 +127,37 @@ describe('InactiveBusinesses', () => {
     );
   });
 
-  it('muestra un mensaje de error legible cuando falla la activación', async () => {
+  it('no habilita si se cancela el ConfirmDialog', async () => {
     vi.mocked(businessService.findInactive).mockResolvedValue([makeBusiness()]);
-    vi.mocked(businessService.activate).mockRejectedValue({ message: 'No se pudo habilitar' });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     const user = userEvent.setup();
     renderPage();
 
     await user.click(await screen.findByRole('button', { name: /Habilitar negocio Complejo Uno/ }));
+
+    // ConfirmDialog abierto
+    expect(await screen.findByText('Habilitar negocio')).toBeInTheDocument();
+
+    // Cancelar
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    // El diálogo debe cerrarse y la activación NO debe ejecutarse
+    await waitFor(() => expect(screen.queryByText('Habilitar negocio')).not.toBeInTheDocument());
+    expect(businessService.activate).not.toHaveBeenCalled();
+  });
+
+  it('muestra un mensaje de error legible cuando falla la activación', async () => {
+    vi.mocked(businessService.findInactive).mockResolvedValue([makeBusiness()]);
+    vi.mocked(businessService.activate).mockRejectedValue({ message: 'No se pudo habilitar' });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /Habilitar negocio Complejo Uno/ }));
+
+    // ConfirmDialog abierto, confirmar
+    expect(await screen.findByText('Habilitar negocio')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     await waitFor(() =>
       expect(showNotification).toHaveBeenCalledWith(

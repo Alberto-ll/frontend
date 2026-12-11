@@ -4,7 +4,7 @@ import { FaCheck, FaEdit, FaStar, FaTrash } from "react-icons/fa";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader";
 import ErrorBanner from "../../../components/admin/ErrorBanner";
 import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
-import DeleteConfirm from "../../../components/DeleteConfirm";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import {
   businessService,
   localityService,
@@ -33,10 +33,9 @@ const BusinessDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isActivating, setIsActivating] = useState(false);
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    isLoading: false,
-  });
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean }>({ isOpen: false });
+  const [activateConfirm, setActivateConfirm] = useState<{ isOpen: boolean }>({ isOpen: false });
 
   const fetchLocalities = async () => {
     try {
@@ -121,23 +120,23 @@ const BusinessDetail = () => {
   }, [id]);
 
   const handleDeleteClick = () => {
-    setDeleteModal({ isOpen: true, isLoading: false });
+    setConfirmDelete({ isOpen: true });
   };
 
   const handleCancelDelete = () => {
-    setDeleteModal({ isOpen: false, isLoading: false });
+    setConfirmDelete({ isOpen: false });
   };
 
-  const handleConfirmDelete = async () => {
-    if (!business) return;
+  const handleDeleteConfirm = async () => {
+    if (!business || isDeleting) return;
 
     try {
-      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      setIsDeleting(true);
       await businessService.remove(business.id);
       showNotification("Negocio eliminado con éxito", "success");
       navigate("/admin/business/getAll");
     } catch (err) {
-      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+      setIsDeleting(false);
       const errorMsg = err instanceof Error ? err.message : "";
       if (
         errorMsg.includes("foreign key") ||
@@ -163,7 +162,11 @@ const BusinessDetail = () => {
 
   const handleActivate = async () => {
     if (!business) return;
-    if (!confirm("¿Estás seguro que quieres habilitar este negocio?")) return;
+    setActivateConfirm({ isOpen: true });
+  };
+
+  const handleActivateConfirm = async () => {
+    if (!business || isActivating) return;
 
     try {
       setIsActivating(true);
@@ -173,11 +176,13 @@ const BusinessDetail = () => {
       setBusiness((prev) =>
         prev ? { ...prev, ...updated, active: true } : { ...updated, active: true },
       );
+      setActivateConfirm({ isOpen: false });
       showNotification(
         "Negocio habilitado. El usuario deberá iniciar sesión nuevamente para acceder a funciones de dueño.",
         "success",
       );
     } catch (err) {
+      setActivateConfirm({ isOpen: false });
       showNotification(
         "Error al habilitar negocio: " + errorHandler(err),
         "error",
@@ -189,16 +194,27 @@ const BusinessDetail = () => {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={deleteModal.isOpen}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
         title="Confirmar Eliminación de Negocio"
         message="¿Estás seguro de que quieres eliminar este negocio? Esta acción no se puede deshacer. Las canchas asociadas deben eliminarse primero."
-        itemName={business?.businessName}
-        onConfirm={handleConfirmDelete}
-        onCancel={handleCancelDelete}
+        type="danger"
         confirmText="Eliminar Negocio"
         cancelText="Cancelar"
-        isLoading={deleteModal.isLoading}
+        onConfirm={handleDeleteConfirm}
+        onCancel={handleCancelDelete}
+        isLoading={isDeleting}
+        loadingText="Eliminando..."
+      />
+
+      <ConfirmDialog
+        isOpen={activateConfirm.isOpen}
+        title="Habilitar negocio"
+        message="¿Estás seguro que quieres habilitar este negocio?"
+        type="warning"
+        onConfirm={handleActivateConfirm}
+        onCancel={() => setActivateConfirm({ isOpen: false })}
+        isLoading={isActivating}
       />
 
       <AdminPageHeader

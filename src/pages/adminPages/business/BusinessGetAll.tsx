@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { FaEdit, FaEye, FaStore, FaTrash } from "react-icons/fa";
 import '../../../static/css/adminUi.css';
-import DeleteConfirm from '../../../components/DeleteConfirm';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import AdminEmptyState from '../../../components/admin/AdminEmptyState';
 import AdminPageHeader from '../../../components/admin/AdminPageHeader';
 import AdminTable from '../../../components/admin/AdminTable';
@@ -23,8 +23,7 @@ const BusinessGetAll = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Estados para el modal de confirmación
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [businessToDelete, setBusinessToDelete] = useState<Business | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean; id?: number; name?: string }>({ isOpen: false });
   const [isDeleting, setIsDeleting] = useState(false);
 
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
@@ -103,32 +102,36 @@ const BusinessGetAll = () => {
   };
 
   const handleDeleteClick = (business: Business) => {
-    setBusinessToDelete(business);
-    setShowDeleteModal(true);
+    setConfirmDelete({
+      isOpen: true,
+      id: business.id,
+      name: `${business.businessName} (${getLocalityName(business.locality)})`,
+    });
   };
 
   const handleConfirmDelete = async () => {
-    if (!businessToDelete || !businessToDelete.id) return;
+    if (!confirmDelete.id || isDeleting) return;
 
     setIsDeleting(true);
 
     try {
-      await businessService.remove(businessToDelete.id);
+      await businessService.remove(confirmDelete.id);
 
       setBusinesses(prevBusinesses =>
-        prevBusinesses.filter(business => business.id !== businessToDelete.id)
+        prevBusinesses.filter(business => business.id !== confirmDelete.id)
       );
 
-      setShowDeleteModal(false);
-      setBusinessToDelete(null);
+      setConfirmDelete({ isOpen: false });
 
       showNotification(
-        `Negocio "${businessToDelete.businessName}" eliminado con éxito`,
+        `Negocio "${confirmDelete.name}" eliminado con éxito`,
         'success'
       );
 
     } catch (err) {
       console.error('Error al eliminar negocio:', err);
+
+      setConfirmDelete({ isOpen: false });
 
       const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
 
@@ -142,8 +145,7 @@ const BusinessGetAll = () => {
   };
 
   const handleCancelDelete = () => {
-    setShowDeleteModal(false);
-    setBusinessToDelete(null);
+    setConfirmDelete({ isOpen: false });
   };
 
   const formatActiveStatus = (active: boolean) => {
@@ -250,16 +252,21 @@ const BusinessGetAll = () => {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={showDeleteModal}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Eliminar Negocio"
-        message="¿Estás seguro de que quieres eliminar este negocio? Esta acción afectará a todas las canchas asociadas y no se puede deshacer."
-        itemName={businessToDelete ? `${businessToDelete.businessName} (${getLocalityName(businessToDelete.locality)})` : undefined}
+        message={
+          confirmDelete.name
+            ? `¿Estás seguro de que quieres eliminar el negocio "${confirmDelete.name}"? Esta acción afectará a todas las canchas asociadas y no se puede deshacer.`
+            : "¿Estás seguro de que quieres eliminar este negocio? Esta acción afectará a todas las canchas asociadas y no se puede deshacer."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Negocio"
         cancelText="Cancelar"
         isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader
