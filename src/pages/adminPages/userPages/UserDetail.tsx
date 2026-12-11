@@ -6,7 +6,7 @@ import AdminEmptyState from "../../../components/admin/AdminEmptyState";
 import AdminTable from "../../../components/admin/AdminTable";
 import ErrorBanner from "../../../components/admin/ErrorBanner";
 import LoadingSkeleton from "../../../components/admin/LoadingSkeleton";
-import DeleteConfirm from "../../../components/DeleteConfirm";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { couponService, userCouponService, userService } from "../../../services";
 import { errorHandler } from "../../../utils/errorHandler";
 import { formatDateOnly, formatDateTimeInTZ, getTodayDateOnly } from "../../../utils/format";
@@ -96,10 +96,8 @@ const UserDetail = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    isLoading: false,
-  });
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean }>({ isOpen: false });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Cupones asignados al usuario
   const [userCoupons, setUserCoupons] = useState<UserCoupon[]>([]);
@@ -174,27 +172,30 @@ const UserDetail = () => {
   }, [id, loadUserCoupons]);
 
   const handleDeleteClick = () => {
-    setDeleteModal({ isOpen: true, isLoading: false });
+    setConfirmDelete({ isOpen: true });
   };
 
   const handleCancelDelete = () => {
-    setDeleteModal({ isOpen: false, isLoading: false });
+    setConfirmDelete({ isOpen: false });
   };
 
   const handleConfirmDelete = async () => {
-    if (!user) return;
+    if (!user || isDeleting) return;
 
     try {
-      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      setIsDeleting(true);
       await userService.remove(user.id);
+      setConfirmDelete({ isOpen: false });
       showNotification("Usuario eliminado con éxito", "success");
       navigate("/admin/users/getAll");
     } catch (err) {
-      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+      setConfirmDelete({ isOpen: false });
       showNotification(
         "Error al eliminar usuario: " + errorHandler(err),
         "error",
       );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -339,7 +340,7 @@ const UserDetail = () => {
   };
 
   const handleConfirmRevoke = async () => {
-    if (!user || revokeModal.userCouponId === null) return;
+    if (!user || revokeModal.userCouponId === null || revokeModal.isLoading) return;
 
     try {
       setRevokeModal((prev) => ({ ...prev, isLoading: true }));
@@ -426,23 +427,32 @@ const UserDetail = () => {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={deleteModal.isOpen}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Confirmar Eliminación de Usuario"
-        message="¿Estás seguro de que quieres eliminar este usuario? Esta acción no se puede deshacer."
-        itemName={user ? `${user.name} ${user.surname || ""}`.trim() : undefined}
+        message={
+          user
+            ? `¿Estás seguro de que quieres eliminar al usuario "${`${user.name} ${user.surname || ""}`.trim()}"? Esta acción no se puede deshacer.`
+            : "¿Estás seguro de que quieres eliminar este usuario? Esta acción no se puede deshacer."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Usuario"
         cancelText="Cancelar"
-        isLoading={deleteModal.isLoading}
+        isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
-      <DeleteConfirm
+      <ConfirmDialog
         isOpen={revokeModal.isOpen}
+        type="danger"
         title="Revocar Cupón Asignado"
-        message="¿Estás seguro de que quieres revocar esta asignación? El usuario dejará de tener el cupón."
-        itemName={revokeModal.label || undefined}
+        message={
+          revokeModal.label
+            ? `¿Estás seguro de que quieres revocar la asignación del ${revokeModal.label}? El usuario dejará de tener el cupón.`
+            : "¿Estás seguro de que quieres revocar esta asignación? El usuario dejará de tener el cupón."
+        }
         onConfirm={handleConfirmRevoke}
         onCancel={closeRevokeModal}
         confirmText="Revocar Cupón"

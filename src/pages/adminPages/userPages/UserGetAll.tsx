@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router";
 import { FaEdit, FaEye, FaTrash, FaUserTag, FaUsers } from "react-icons/fa";
 import '../../../static/css/adminUi.css';
 import { userService } from '../../../services';
-import DeleteConfirm from '../../../components/DeleteConfirm';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import AdminEmptyState from '../../../components/admin/AdminEmptyState';
 import AdminPageHeader from '../../../components/admin/AdminPageHeader';
 import AdminTable from '../../../components/admin/AdminTable';
@@ -23,12 +23,8 @@ const UserGetAll = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    userId: null as number | null,
-    userName: '',
-    isLoading: false
-  });
+  const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean; id?: number; name?: string }>({ isOpen: false });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const getAll = useCallback(async () => {
     try {
@@ -53,37 +49,29 @@ const UserGetAll = () => {
   };
 
   const handleDeleteClick = (userId: number, userName: string) => {
-    setDeleteModal({
-      isOpen: true,
-      userId,
-      userName,
-      isLoading: false,
-    });
+    setConfirmDelete({ isOpen: true, id: userId, name: userName });
   };
 
   const handleCancelDelete = () => {
-    setDeleteModal({
-      isOpen: false,
-      userId: null,
-      userName: '',
-      isLoading: false,
-    });
+    setConfirmDelete({ isOpen: false });
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteModal.userId) return;
+    if (!confirmDelete.id || isDeleting) return;
+
+    setIsDeleting(true);
 
     try {
-      setDeleteModal((prev) => ({ ...prev, isLoading: true }));
+      await userService.remove(confirmDelete.id);
 
-      await userService.remove(deleteModal.userId);
-
-      setUsers((prev) => prev.filter((user) => user.id !== deleteModal.userId));
-      handleCancelDelete();
+      setUsers((prev) => prev.filter((user) => user.id !== confirmDelete.id));
+      setConfirmDelete({ isOpen: false });
       showNotification('Usuario eliminado con éxito', 'success');
     } catch (err) {
-      setDeleteModal((prev) => ({ ...prev, isLoading: false }));
+      setConfirmDelete({ isOpen: false });
       showNotification('Error al eliminar usuario: ' + errorHandler(err), 'error');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -170,16 +158,21 @@ const UserGetAll = () => {
 
   return (
     <div className="admin-page">
-      <DeleteConfirm
-        isOpen={deleteModal.isOpen}
+      <ConfirmDialog
+        isOpen={confirmDelete.isOpen}
+        type="danger"
         title="Confirmar Eliminación de Usuario"
-        message="¿Estás seguro de que quieres eliminar este usuario?"
-        itemName={deleteModal.userName}
+        message={
+          confirmDelete.name
+            ? `¿Estás seguro de que quieres eliminar al usuario "${confirmDelete.name}"? Esta acción no se puede deshacer.`
+            : "¿Estás seguro de que quieres eliminar este usuario? Esta acción no se puede deshacer."
+        }
         onConfirm={handleConfirmDelete}
         onCancel={handleCancelDelete}
         confirmText="Eliminar Usuario"
         cancelText="Cancelar"
-        isLoading={deleteModal.isLoading}
+        isLoading={isDeleting}
+        loadingText="Eliminando..."
       />
 
       <AdminPageHeader
