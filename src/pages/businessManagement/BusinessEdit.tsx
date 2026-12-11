@@ -109,8 +109,7 @@ const BusinessEdit = () => {
   }
 
   if (!userData) {
-    alert('Sesión no iniciada');
-    return <Navigate to="/login" />;
+    return <Navigate to="/login" replace />;
   }
 
   if (userData.category !== "business_owner" && userData.category !== "admin") {

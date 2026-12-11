@@ -5,6 +5,7 @@ import { useOutletContext, Navigate, useNavigate } from 'react-router';
 import { errorHandler } from '../../utils/errorHandler';
 import { useAuth } from '../../hooks/useAuth';
 import { businessService, pitchService } from '../../services';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import '../../static/css/MybusinessGetAll.css';
 
 export default function BusinessPitchList() {
@@ -13,6 +14,8 @@ export default function BusinessPitchList() {
     const [error, setError] = useState<boolean>(false);
     const [businessId, setBusinessId] = useState<number | null>(null);
     const [hasNoBusiness, setHasNoBusiness] = useState<boolean>(false);
+    const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; pitchId?: number } | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { showNotification } = useOutletContext<{ showNotification: (m: string, t: 'success' | 'error' | 'warning' | 'info') => void }>();
     const navigate = useNavigate();
@@ -110,8 +113,7 @@ export default function BusinessPitchList() {
         return <div>Cargando...</div>;
     }
     if (!userData) {
-        alert('sesion no iniciada');
-        return <Navigate to="/login" />;
+        return <Navigate to="/login" replace />;
     }
     if (userData.category !== "business_owner" && userData.category !== "admin") {
         return <Navigate to="/" />;
@@ -133,11 +135,15 @@ export default function BusinessPitchList() {
         }
     };
 
-    const handleDeleteSubmit = (e: React.MouseEvent<HTMLButtonElement>) => {
-        if (confirm("¿Estás seguro que quieres eliminar la cancha seleccionada?")) {
-            if (e.currentTarget.value) {
-                remove(Number(e.currentTarget.value));
-            }
+    const handleDeleteConfirm = async () => {
+        if (!confirmDialog?.pitchId || isSubmitting) return;
+        
+        setIsSubmitting(true);
+        try {
+            await remove(confirmDialog.pitchId);
+            setConfirmDialog(null);
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -287,8 +293,7 @@ export default function BusinessPitchList() {
                                     </button>
                                     <button 
                                         className='action-button delete' 
-                                        onClick={handleDeleteSubmit} 
-                                        value={pitch.id}
+                                        onClick={() => setConfirmDialog({ isOpen: true, pitchId: Number(pitch.id) })} 
                                         title="Eliminar cancha"
                                     >
                                         🗑️ Eliminar
@@ -299,6 +304,18 @@ export default function BusinessPitchList() {
                     ))}
                 </tbody>
             </table>
+            {confirmDialog && (
+                <ConfirmDialog
+                    isOpen={confirmDialog.isOpen}
+                    title="Eliminar cancha"
+                    message="¿Estás seguro que quieres eliminar la cancha seleccionada?"
+                    type="danger"
+                    confirmText="Eliminar"
+                    onConfirm={handleDeleteConfirm}
+                    onCancel={() => setConfirmDialog(null)}
+                    isLoading={isSubmitting}
+                />
+            )}
         </div>
     );
 }

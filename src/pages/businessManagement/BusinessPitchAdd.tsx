@@ -254,7 +254,7 @@ export default function BusinessPitchAdd() {
                         placeholder="Ej: 25000"
                         min="0"
                     />
-                    <small>Precio en pesos colombianos</small>
+                    <small>Precio en pesos argentinos</small>
                 </div>
 
                 <div className='crud-form-item'>
