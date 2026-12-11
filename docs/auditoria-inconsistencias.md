@@ -473,16 +473,16 @@ Tanto `react-router` como `react-router-dom` (v7.7.1) están instalados en `pack
 - `import { useNavigate, useOutletContext } from 'react-router';` (en `ReservePitch.tsx`, `CategoryCreate.tsx`, `App.tsx`)
 - `import { Link, useNavigate } from 'react-router-dom';` (en `homePageNav.tsx`, `homepage.tsx`, `CourtCard.tsx`, `reservationPage.tsx`)
 
-### 8.3 Manejo dispar de Feedback al Usuario (Toasts, Alertas y Diálogos)
+### 8.3 Manejo dispar de Feedback al Usuario (Toasts, Alertas y Diálogos) - ✅ RESUELTO
 
-1. **Instancias duplicadas de `Toast`**:
-   - `HomeLayout.tsx` monta una instancia global de `<Toast />` y pasa `showNotification` por `OutletContext`.
-   - `AdminLayout.tsx` está anidado dentro de `HomeLayout.tsx` en `App.tsx`, pero **monta una segunda instancia de `<Toast />`**.
-   - `LoginPage.tsx` monta una **tercera instancia de `<Toast />`** en lugar de consumir el contexto de su layout.
-2. **Mezcla de Feedback**:
-   - En `loginPage.tsx`: se invoca la función nativa del navegador `alert('Usuario creado con éxito')`.
-   - En `inactiveBusinesses.tsx` y `myReservations.tsx`: se utiliza `window.confirm()` nativo.
-   - En las vistas de administración de usuarios, canchas, cupones y categorías: se utiliza el componente modal moderno `DeleteConfirm`.
+> **Estado: Resuelto.**
+> - Eliminada la instancia duplicada de `<Toast />` en `LoginPage.tsx`, ahora consume `showNotification` del `OutletContext`.
+> - Eliminadas todas las llamadas a `alert()` del navegador en: `LoginPage.tsx`, `RegisterBusinessPage.tsx`, `BusinessEdit.tsx`, `BusinessPitchDetail.tsx`, `BusinessPitchList.tsx`.
+> - Eliminadas todas las llamadas a `window.confirm()` del navegador en: `InactiveBusinesses.tsx`, `BusinessPitchList.tsx`, `BusinessDetail.tsx`.
+> - Migrados todos los componentes `DeleteConfirm` a `ConfirmDialog` en 11 archivos administrativos: `BusinessGetAll.tsx`, `CategoryDetail.tsx`, `CategoryGetAll.tsx`, `CouponGetAll.tsx`, `CouponGetOne.tsx`, `LocalityDetail.tsx`, `LocalityGetAll.tsx`, `PitchGetAll.tsx`, `PitchGetOne.tsx`, `UserDetail.tsx`, `UserGetAll.tsx`.
+> - Eliminado el archivo `DeleteConfirm.tsx` (obsoleto, reemplazado por `ConfirmDialog`).
+> - Todos los handlers de `ConfirmDialog` ahora incluyen guards anti doble-submit (`if (isDeleting || !entityId) return`) y reset en `finally`.
+> - Sistema unificado: `showNotification` para toasts globales y `ConfirmDialog` para diálogos de confirmación.
 
 ---
 

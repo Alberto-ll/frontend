@@ -214,6 +214,7 @@ function App() {
             </Route>
           </Route>
 
+          {/* Ruta temporal de demostración (dentro de HomeLayout para tener acceso al Toast) */}
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
